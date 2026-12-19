@@ -5,7 +5,7 @@ current_phase: 196
 current_phase_name: Campaign Close
 status: complete
 stopped_at: v3.31 shipped (v3.31.0) + v3.31.1 gap-closure patch shipped — phase 196 complete
-last_updated: "2026-12-19T20:55:00.000Z"
+last_updated: "2026-12-19T20:54:35.843Z"
 last_activity: 2026-12-19
 last_activity_desc: v3.31.1 gap-closure patch released (plan 196-07); phase 196 complete
 state_head: c2f78eebb11e575fceea274e814614f39656b541
@@ -29,12 +29,12 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 196 (Campaign Close) — EXECUTING
-Plan: 3 of 7
-Status: Ready to execute
-Last activity: 2026-12-19 — Phase 196 execution started
+Phase: 196 (Campaign Close) — COMPLETE (milestone v3.31 closed)
+Plan: 7 of 7
+Status: Milestone closed — release v3.31.0 + gap-closure patch v3.31.1 shipped
+Last activity: 2026-12-19 — Plan 196-07 executed the v3.31.1 gap-closure release
 
-Progress: [████████░░] 83%
+Progress: [██████████] 100%
 
 ## Milestone Phases
 
@@ -212,6 +212,7 @@ Progress: [████████░░] 83%
 | Phase 196 P03 | 14 min | 2 tasks | 5 files |
 | Phase 196 P05 | 4 min | 3 tasks | 4 files |
 | Phase 196 P06 | ~14 min (gate wall 688s) | 2 tasks | 5 files |
+| Phase 196 P07 | ~35 min (incl 18m CI watch) | 2 tasks | 6 files |
 
 ## Decisions
 
@@ -303,6 +304,7 @@ Progress: [████████░░] 83%
 - [Phase 196]: 196-03: release identity synced to 3.31.0 red-first (release-identity candidate 07c4569c — RED observed '3.31.0' !== '3.30.2' at the REL-01 pin, GREEN 2/2 after pin + CHANGELOG edits); integrated gate green in one chained run at the candidate (npm test 3921/3880/fail 0/41 skipped, lint+format:check+build exit 0, chained rc 0); no tag created — v3.31.0 tag owned by 196-04
 - [Phase 196]: 196-05: all five 196-REVIEW findings fixed red-first — WR-02 fail-closed split-uses scanner, WR-03 full block-scalar header indicator/comment support, IN-01 single-scalar parseUsesRef unwrap, WR-01 dynamic rel01Message/EXPECTED_VERSION, IN-02 archive-repoint obligation in the v3.31 residual ledger; 196-REVIEW-DISPOSITION.md closed to open: 0 / total: 5 (fix commits 1a70c4c2, 2373b0b5, c63b9ecb; ledger close caec3f29)
 - [Phase 196]: 196-06: release identity 3.31.1 synced red-first — candidate c2f78eebb11e575fceea274e814614f39656b541 (gate-green); integrated gate one chained run at the candidate (npm test 3922/3881/fail 0/41 skipped, lint+format:check+build exit 0, wall 688s); no tag, nothing pushed — v3.31.1 tag owned by 196-07
+- [Phase 196]: [196-07]: v3.31.1 patch release executed — one-way tag push approved at the blocking-human checkpoint; annotated tag v3.31.1 by explicit candidate SHA c2f78eeb (object 7af86b38), push verified local==remote; run 50536312944 observed (overall failure via unrelated e2e, docker-publish success, image :3.31.1) — recorded verbatim in the audit; no re-tag on failure per AGENTS.md
 
 ## Deferred Items
 
@@ -317,4 +319,4 @@ Items acknowledged and deferred at prior milestone closes, still suppressed at t
 
 ## Operator Next Steps
 
-- Continue executing v3.31: phases 191–194 complete; next run `/gsd-discuss-phase 195` (or `/gsd-plan-phase 195`), then 196 (sequential on `main`).
+- Milestone v3.31 fully closed (23/23 plans; release v3.31.0 + gap-closure patch v3.31.1 shipped, CLOSE-01 Complete). Next cycle starts with `/gsd-new-milestone` when the operator is ready.

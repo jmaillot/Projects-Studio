@@ -244,6 +244,65 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
     'WR-03: a known WORKFLOW_FILES entry with zero hits still asserts non-empty',
   );
 
+  // 196 WR-02: a multi-line `uses:` scalar — YAML allows the value on the
+  // following indented line; the scanner must fail closed (one hit with an
+  // empty raw ref) so pinViolations classifies the mutable ref.
+  const splitUses = `jobs:\n  steps:\n    - uses:\n        actions/checkout@v7`;
+  assert.equal(
+    scanUsesLines(splitUses, '<fixture>').length,
+    1,
+    '196 WR-02: a split multi-line uses scalar is reported (fail closed, exactly one hit)',
+  );
+  assert.match(
+    pinViolations(splitUses, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    '196 WR-02: the split uses scalar is classified as a pin violation',
+  );
+
+  // 196 WR-03: block-scalar headers may carry a trailing comment or the full
+  // indicator set (`|2-`, `|+2`) — the header must be recognized so shell
+  // text that merely looks like `uses:` is not reported. Content lines are
+  // kept deeper than the inline sequence item's key column.
+  const commentedHeader = `steps:\n  - run: | # shell\n      uses: actions/checkout@v7`;
+  assert.deepEqual(
+    pinViolations(commentedHeader, '<fixture>'),
+    [],
+    '196 WR-03: a run: | header with a trailing comment is recognized (shell uses text is not a violation)',
+  );
+  assert.equal(
+    scanUsesLines(commentedHeader, '<fixture>').length,
+    0,
+    '196 WR-03: shell text inside a commented-header block scalar is not reported',
+  );
+  const indentedHeader = `steps:\n  - run: |2- # indented\n        uses: actions/checkout@v7`;
+  assert.deepEqual(
+    pinViolations(indentedHeader, '<fixture>'),
+    [],
+    '196 WR-03: a run: |2- header is recognized as a block scalar',
+  );
+  const plusHeader = `steps:\n  - run: |+2\n        uses: actions/checkout@v7`;
+  assert.deepEqual(
+    pinViolations(plusHeader, '<fixture>'),
+    [],
+    '196 WR-03: a run: |+2 header is recognized as a block scalar',
+  );
+
+  // 196 IN-01: a quoted ref followed by a QUOTED trailing comment — the
+  // whole-value unwrap must not run across the comment.
+  const quotedBoth = `steps:\n  - uses: 'actions/checkout@${sha}' # 'v7.0.1'`;
+  const parsedBoth = parseUsesRef(`'actions/checkout@${sha}' # 'v7.0.1'`);
+  assert.equal(
+    parsedBoth.action,
+    'actions/checkout',
+    '196 IN-01: the action is parsed without crossing the quoted comment',
+  );
+  assert.equal(parsedBoth.sha, sha, '196 IN-01: the sha is the 40-hex pin, not a quote-carrying fragment');
+  assert.doesNotMatch(
+    pinViolations(quotedBoth, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    '196 IN-01: no bogus 40-hex violation is reported for a quoted ref + quoted comment',
+  );
+
   // IN-02: the comment regex is three-part — a bare `# vN` comment is rejected.
   assert.match(
     one(`actions/checkout@${sha} # v7`).join(' '),

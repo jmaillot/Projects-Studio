@@ -53,11 +53,13 @@ jobs:
       - name: Capacity pre-sample
         run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase pre
       - name: Observer-free proof slot (shipped bytes, D-08)
+        env:
+          PROOF_SLOT: ${{ matrix.slot }}
         run: |
           set -o pipefail
-          RUN_DIR=.planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${GITHUB_RUN_ID}-proof-${{ matrix.slot }}
+          RUN_DIR=.planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${GITHUB_RUN_ID}-proof-${PROOF_SLOT}
           mkdir -p "$RUN_DIR"
-          node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs capture --proof --slot ${{ matrix.slot }} --shape full-suite --out "$RUN_DIR/report.json" 2>&1 | tee "$RUN_DIR/driver-stdout.log"
+          node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs capture --proof --slot "$PROOF_SLOT" --shape full-suite --out "$RUN_DIR/report.json" 2>&1 | tee "$RUN_DIR/driver-stdout.log"
       - name: Capacity post-sample
         if: always()
         run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase post

@@ -50,11 +50,13 @@ Guard test for every row: `test/ci-action-pinning.test.mjs` (asserts every `uses
 | 19 | .github/workflows/ci.yml | 245 | `actions/upload-artifact@v7` | `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` | test/ci-action-pinning.test.mjs |
 | 20 | .github/workflows/d89-proof.yml | 45 | `actions/checkout@v7` | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` | test/ci-action-pinning.test.mjs |
 | 21 | .github/workflows/d89-proof.yml | 48 | `actions/setup-node@v7` | `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0` | test/ci-action-pinning.test.mjs |
-| 22 | .github/workflows/d89-proof.yml | 66 | `actions/upload-artifact@v7` | `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` | test/ci-action-pinning.test.mjs |
+| 22 | .github/workflows/d89-proof.yml | 68 | `actions/upload-artifact@v7` | `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` | test/ci-action-pinning.test.mjs |
 | 23 | .github/workflows/pages.yml | 25 | `actions/checkout@v4` | `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0` | test/ci-action-pinning.test.mjs |
 | 24 | .github/workflows/pages.yml | 26 | `actions/setup-node@v4` | `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0` | test/ci-action-pinning.test.mjs |
 | 25 | .github/workflows/pages.yml | 34 | `actions/upload-pages-artifact@v3` | `actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1` | test/ci-action-pinning.test.mjs |
 | 26 | .github/workflows/pages.yml | 46 | `actions/deploy-pages@v4` | `actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5` | test/ci-action-pinning.test.mjs |
+
+Annotate-only (plan 196-02): row 22's line locator was re-measured after the WR-04 fix routed `matrix.slot` through a step-level `env: PROOF_SLOT` indirection in `.github/workflows/d89-proof.yml`, which shifted the `actions/upload-artifact` step from line 66 to line 68 (rows 20 and 21 unchanged at 45 and 48). No scan was re-run and no pin was changed; nothing under `.planning/milestones/` was touched.
 
 ## SHA resolution provenance
 

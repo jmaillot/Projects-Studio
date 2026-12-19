@@ -54,7 +54,7 @@
   - [x] 195-01-PLAN.md — Pin 26 workflow actions to 40-hex SHAs, red-first guard test, additive 26-row semgrep closure
 - Phase 196: Campaign Close
   - [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
-  - [ ] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
+  - [x] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
   - [ ] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
   - [ ] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
 
@@ -148,7 +148,7 @@
   4. Integrated gate at the release candidate: `npm test` (0 fail), `npm run lint`, `npm run format:check`, and `npm run build` all exit 0; code-review findings on the milestone diff are dispositioned (0 open) or documented with rationale.
   5. Release sequence executed per the repo tagging rule: `package.json` version synced (minor bump from v3.30.2), CHANGELOG updated, annotated tag created by explicit commit SHA and pushed, `docker-publish` confirmed success, and REQUIREMENTS/STATE/PROJECT/MILESTONES closed.
 
-**Plans**: 1/4 plans executed
+**Plans**: 2/4 plans executed
 **Wave 1**
 - [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
 
@@ -173,7 +173,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
 | 195. CI Supply-Chain Pinning | 1/1 | Complete    | 2026-12-19 |
-| 196. Campaign Close | 1/4 | In Progress|  |
+| 196. Campaign Close | 2/4 | In Progress|  |
 
 ## Backlog
 

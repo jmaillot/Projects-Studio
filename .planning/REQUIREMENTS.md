@@ -35,7 +35,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 
 ### Campaign close (CLOSE)
 
-- [ ] **CLOSE-01**: an 8-row verdict ledger records for each lead NV1–NV8 its terminal verdict (fixed / accepted-risk), evidence cited (named test or observed check), and no lead remains `needs-validation`; every fixed lead ships with a named regression test that fails without the fix, and the close runs the integrated gate and release sequence.
+- [x] **CLOSE-01**: an 8-row verdict ledger records for each lead NV1–NV8 its terminal verdict (fixed / accepted-risk), evidence cited (named test or observed check), and no lead remains `needs-validation`; every fixed lead ships with a named regression test that fails without the fix, and the close runs the integrated gate and release sequence.
 
 ## Future Requirements
 
@@ -65,4 +65,4 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 | NV8 | Phase 193 | Complete |
 | CI-01 | Phase 195 | Complete |
 | CI-02 | Phase 195 | Complete |
-| CLOSE-01 | Phase 196 | Pending |
+| CLOSE-01 | Phase 196 | Complete |

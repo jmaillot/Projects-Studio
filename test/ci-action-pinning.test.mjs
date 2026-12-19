@@ -16,6 +16,10 @@
     - the scanner skips full-line comments and YAML block scalars
       (run: | / run: >), strips quotes, and exempts ./ and docker://
       references — a `uses:` line inside a shell script is not a pin
+    - the `# vX.Y.Z` version comment is a THREE-PART FORM CHECK ONLY: it is
+      not cross-checked against the pinned SHA (195-REVIEW IN-02) — a
+      cross-major SHA swap within one action's EXPECTED_SHAS set would pass
+      the comment check; that limitation is documented, not enforced
    ===================================================================== */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -51,19 +55,49 @@ function scanUsesLines(text, file = '<fixture>') {
   text.split('\n').forEach((line, i) => {
     const lineNo = i + 1;
     const indent = line.match(/^\s*/)[0].length;
-    if (/^\s*#/.test(line)) return; // full-line comment
+    // WR-01: the YAML key column for an inline sequence-item mapping
+    // (`- run: |`) sits past the dash; block-scalar content and sibling keys
+    // of the same step indent to that key column, not to the dash column.
+    const seqMatch = line.match(/^(\s*)(-\s+)?/);
+    const keyIndent = seqMatch[1].length + (seqMatch[2] ? seqMatch[2].length : 0);
+    // WR-01: block-scalar termination runs BEFORE the comment early-return,
+    // so a dedented comment closes the block and then normal comment
+    // skipping applies to it.
     if (blockIndent >= 0) {
       if (line.trim() !== '' && indent <= blockIndent) blockIndent = -1;
       else return; // inside a block scalar — not a YAML mapping
     }
+    if (/^\s*#/.test(line)) return; // full-line comment
     if (/\b(run|script):\s*[|>][-+]?\s*$/.test(line)) {
-      blockIndent = indent;
+      blockIndent = keyIndent;
       return;
     }
     const m = line.match(/^\s*(?:-\s+)?uses:\s*(.+?)\s*$/);
     if (m) hits.push({ file, lineNo, raw: m[1] });
   });
   return hits;
+}
+
+/* IN-01: the single shared parser for `uses:` values — used by
+   `pinViolations()` and the allow-list counting loop, so the two can never
+   disagree about what a valid pin looks like. WR-02: the comment marker is
+   split (at the LAST `#`) before any quote stripping, and quotes are
+   stripped from the ref only; a fully-quoted value (comment inside the
+   quotes) drops its wrapping quotes first. A missing `@` does not slice at
+   -1 — the whole ref becomes the action with an empty sha. */
+function parseUsesRef(raw) {
+  let value = raw.trim();
+  const wrapped = value.match(/^(['"])(.*)\1$/s);
+  if (wrapped) value = wrapped[2].trim();
+  const hash = value.lastIndexOf('#');
+  const rawRef = (hash >= 0 ? value.slice(0, hash) : value).trim();
+  const comment = hash >= 0 ? value.slice(hash + 1).trim() : '';
+  const ref = rawRef.replace(/^(['"])(.*)\1$/s, '$2').trim();
+  const exempt = ref.startsWith('./') || ref.startsWith('docker://');
+  const at = ref.lastIndexOf('@');
+  const action = at > 0 ? ref.slice(0, at) : ref;
+  const sha = at > 0 ? ref.slice(at + 1) : '';
+  return { ref, action, sha, comment, exempt };
 }
 
 /* Pure classifier over fixture or real workflow text: return one violation
@@ -73,23 +107,30 @@ function scanUsesLines(text, file = '<fixture>') {
 function pinViolations(text, file = '<fixture>') {
   const violations = [];
   for (const { file: f, lineNo, raw } of scanUsesLines(text, file)) {
-    const value = raw.replace(/^(['"])(.*)\1$/s, '$2'); // strip surrounding quotes
-    const hash = value.indexOf('#');
-    const ref = (hash >= 0 ? value.slice(0, hash) : value).trim();
-    const comment = hash >= 0 ? value.slice(hash + 1).trim() : '';
-    if (ref.startsWith('./') || ref.startsWith('docker://')) continue;
-    const at = ref.lastIndexOf('@');
-    const action = at > 0 ? ref.slice(0, at) : ref;
-    const sha = at > 0 ? ref.slice(at + 1) : '';
+    const { action, sha, comment, exempt } = parseUsesRef(raw);
+    if (exempt) continue;
     if (!/^[0-9a-f]{40}$/.test(sha)) {
       violations.push(`${f}:${lineNo}: ${action} must use a 40-hex commit SHA (found @${sha || '(none)'})`);
-    } else if (!/^v\d+(?:\.\d+){0,2}$/.test(comment)) {
+    } else if (!/^v\d+\.\d+\.\d+$/.test(comment)) {
       violations.push(`${f}:${lineNo}: ${action}@${sha} missing trailing version comment (# vX.Y.Z)`);
     } else if (!EXPECTED_SHAS.has(action) || !EXPECTED_SHAS.get(action).has(sha)) {
       violations.push(`${f}:${lineNo}: ${action}@${sha} is not in the EXPECTED_SHAS allow-list`);
     }
   }
   return violations;
+}
+
+/* WR-03: per-file processing extracted so the non-empty assertion can be
+   scoped — a legitimate uses-less workflow (e.g. a scheduled notify.yml that
+   only runs shell steps) must not fail the guard; drift on the three known
+   workflow files is still caught by the per-file non-empty assertion and the
+   aggregate count. */
+function scanWorkflow(name, text) {
+  const hits = scanUsesLines(text, name);
+  if (WORKFLOW_FILES.includes(name)) {
+    assert.ok(hits.length > 0, `${name}: the scan found at least one uses reference (an empty scan cannot pass)`);
+  }
+  return { hits, violations: pinViolations(text, name) };
 }
 
 test('CI-01: every workflow uses reference is pinned to a 40-hex commit SHA with a version comment', () => {
@@ -100,11 +141,9 @@ test('CI-01: every workflow uses reference is pinned to a 40-hex commit SHA with
   const violations = [];
   let totalHits = 0;
   for (const name of present) {
-    const text = readFileSync(join(WORKFLOW_DIR, name), 'utf8');
-    const hits = scanUsesLines(text, name);
-    assert.ok(hits.length > 0, `${name}: the scan found at least one uses reference (an empty scan cannot pass)`);
+    const { hits, violations: fileViolations } = scanWorkflow(name, readFileSync(join(WORKFLOW_DIR, name), 'utf8'));
     totalHits += hits.length;
-    violations.push(...pinViolations(text, name));
+    violations.push(...fileViolations);
   }
   assert.ok(totalHits > 0, 'the real-tree scan is not empty');
   assert.deepEqual(violations, [], `mutable or uncommented workflow uses references:\n${violations.join('\n')}`);
@@ -117,12 +156,8 @@ test('CI-01: every pinned workflow reference matches the expected-SHA allow-list
     .filter(f => /\.ya?ml$/.test(f))
     .sort()) {
     for (const { file, lineNo, raw } of scanUsesLines(readFileSync(join(WORKFLOW_DIR, name), 'utf8'), name)) {
-      const value = raw.replace(/^(['"])(.*)\1$/s, '$2');
-      const ref = value.slice(0, value.indexOf('#') >= 0 ? value.indexOf('#') : undefined).trim();
-      if (ref.startsWith('./') || ref.startsWith('docker://')) continue;
-      const at = ref.lastIndexOf('@');
-      const action = ref.slice(0, at);
-      const sha = ref.slice(at + 1);
+      const { action, sha, exempt } = parseUsesRef(raw);
+      if (exempt) continue;
       assert.ok(EXPECTED_SHAS.has(action), `${file}:${lineNo}: action ${action} is in the allow-list`);
       assert.ok(EXPECTED_SHAS.get(action).has(sha), `${file}:${lineNo}: ${action}@${sha} is an expected pin`);
       counts.set(file, (counts.get(file) || 0) + 1);
@@ -164,6 +199,57 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
   const hidden = `job:\n  steps:\n    - run: |\n        echo "uses: actions/checkout@v7"\n        uses: actions/checkout@v7\n  - uses: actions/checkout@v7 # comment\n# uses: actions/checkout@v7`;
   assert.match(pinViolations(hidden, '<fixture>').join(' '), /<fixture>:6/, 'a uses line inside a run: | block scalar or a comment is ignored');
   assert.equal(scanUsesLines(hidden, '<fixture>').length, 1, 'the scanner reports only the real mapping line');
+
+  // 195 review hardening fixtures (WR-01a, WR-01b, WR-02, WR-03, IN-02)
+  // WR-01a: inline sequence-item `- run: |` header — the YAML key column sits
+  // past the dash, so a sibling-key `uses:` line at the step's key column must
+  // still be reported (the pre-fix scanner swallowed it inside the block).
+  const inlineBlock = `job:\n  steps:\n      - run: |\n          echo hi\n        uses: actions/checkout@v7`;
+  assert.equal(
+    scanUsesLines(inlineBlock, '<fixture>').length,
+    1,
+    'WR-01a: a sibling-key uses line after an inline - run: | block scalar is reported (exactly one mapping line)',
+  );
+  assert.equal(scanUsesLines(inlineBlock, '<fixture>')[0].lineNo, 5, 'WR-01a: the reported line is the sibling-key mapping line');
+  assert.match(
+    pinViolations(inlineBlock, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    'WR-01a: the sibling-key uses line is classified (mutable @v7 flagged)',
+  );
+
+  // WR-01b: a dedented comment must terminate the block scalar BEFORE the
+  // comment early-return, so the following sibling-key uses line is reported.
+  const dedentedComment = `job:\n  steps:\n      - run: |\n          echo hi\n# comment\n        uses: actions/checkout@v7`;
+  assert.equal(
+    scanUsesLines(dedentedComment, '<fixture>').length,
+    1,
+    'WR-01b: a dedented comment terminates the block scalar and the following uses line is reported',
+  );
+  assert.equal(scanUsesLines(dedentedComment, '<fixture>')[0].lineNo, 6, 'WR-01b: the reported line is the mapping line after the comment');
+
+  // WR-02: quoted ref with a trailing version comment OUTSIDE the quotes —
+  // the comment marker must be split before stripping quotes.
+  const quotedComment = `steps:\n  - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1`;
+  assert.deepEqual(pinViolations(quotedComment, '<fixture>'), [], 'WR-02: a quoted ref with a trailing version comment is accepted');
+
+  // WR-03: a uses-less workflow must not fail the per-file non-empty
+  // assertion (scoped to WORKFLOW_FILES), while a known workflow file with
+  // zero hits still asserts non-empty.
+  const notify = `name: notify\non:\n  schedule:\n    - cron: '0 6 * * *'\njobs:\n  ping:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n`;
+  assert.doesNotThrow(() => scanWorkflow('notify.yml', notify), 'WR-03: a uses-less workflow does not fail the per-file assertion');
+  assert.deepEqual(scanWorkflow('notify.yml', notify).violations, [], 'WR-03: a uses-less workflow yields no violations');
+  assert.throws(
+    () => scanWorkflow('ci.yml', notify),
+    /at least one uses reference/,
+    'WR-03: a known WORKFLOW_FILES entry with zero hits still asserts non-empty',
+  );
+
+  // IN-02: the comment regex is three-part — a bare `# vN` comment is rejected.
+  assert.match(
+    one(`actions/checkout@${sha} # v7`).join(' '),
+    /missing trailing version comment/,
+    'IN-02: a bare # vN comment is rejected (the version comment regex is three-part)',
+  );
 });
 
 test('SC4: ci.yml keeps the v* tag trigger, docker-publish tag gate, and workflow permissions', () => {

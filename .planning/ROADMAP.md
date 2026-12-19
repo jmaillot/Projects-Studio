@@ -51,7 +51,7 @@
   - [x] 194-05-PLAN.md — NV4 config/index-flag drift guards, archive-guard scope, trust-boundary docs
   - [x] 194-06-PLAN.md — NV7 test-send route in-unit enqueue/read/clock/delivery
 - Phase 195: CI Supply-Chain Pinning
-  - [ ] TBD — plans created by `/gsd-plan-phase 195`
+  - [x] 195-01-PLAN.md — Pin 26 workflow actions to 40-hex SHAs, red-first guard test, additive 26-row semgrep closure
 - Phase 196: Campaign Close
   - [ ] TBD — plans created by `/gsd-plan-phase 196`
 
@@ -130,7 +130,7 @@
   3. The semgrep accepted-risk triage records the 26 GitHub Actions mutable-tag rows (rows 1–26 of the v3.30 sweep triage) as closed with the pinned-SHA evidence cited; the archived v3.30 triage artifact is annotated, not rewritten.
   4. `npm test`, `npm run lint`, and `npm run format:check` exit 0; workflows remain valid YAML and the `v*` tag trigger for `docker-publish` is unchanged.
 
-**Plans**: TBD
+**Plans**: 1/1 plans complete (195-01)
 - [x] 195-01-PLAN.md
 
 ### Phase 196: Campaign Close

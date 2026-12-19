@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 195 — CI Supply-Chain Pinning
+**Current focus:** Phase 196 — Campaign Close
 
 ## Current Position
 
@@ -45,7 +45,7 @@ Progress: [████████░░] 83%
 | 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Complete 2026-12-18 |
 | 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Complete 2026-12-18 |
 | 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Complete 2026-12-19 |
-| 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Pending |
+| 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Complete 2026-12-19 |
 | 196 | Campaign close — 8-row verdict ledger NV1–NV8 terminal, integrated gate, code-review disposition, release sequence | CLOSE-01 | Pending |
 
 ## Entering Baseline (v3.28 close)
@@ -86,6 +86,14 @@ Progress: [████████░░] 83%
 
 ## Accumulated Context
 
+### Decisions (Phase 195, 2026-12-19)
+
+- CI-01: all 26 `uses:` refs across `ci.yml` (19), `d89-proof.yml` (3), `pages.yml` (4) pinned in place to 10 verified 40-hex SHAs with `# vX.Y.Z` comments (commit `f6469fa9`, 26 ins / 26 del); action majors preserved (pages v4/v3, ci/d89 v7/v3/v5/v6), triggers/permissions/tag gate byte-identical.
+- CI-01 guard: zero-dependency `test/ci-action-pinning.test.mjs` with action-keyed `EXPECTED_SHAS` allow-list (8 actions / 10 SHAs), YAML block-scalar/comment/quote-aware scanner, fixture both-direction discrimination, SC4 preservation test; red-first proven at 26 violations on pre-fix tree (`78171290`) → green 4/4.
+- CI-02: additive `195-SEMGREP-CLOSURE.md` records archived v3.30 semgrep rows 1–26 closed with pinned file:line evidence (`90fda02d`); archived triage and `.planning/milestones/` byte-identical vs `02eefc28`.
+- Review 195-REVIEW.md: 0 critical / 4 warning / 2 info, all 6 recorded open in `195-REVIEW-DISPOSITION.md` and deferred to Phase 196 SC4 (WR-01/WR-02/WR-03 guard scanner robustness, WR-04 pre-existing `d89-proof.yml` matrix.slot interpolation, IN-01/IN-02 info); UAT 4/4 prohibition checks passed with structural diff evidence.
+- Release sequencing deferred: no tag, no `package.json` bump, no `CHANGELOG.md` edit, pre-existing `test/release-identity.test.mjs` carve-out left untouched — Phase 196 owns the release.
+
 ### Decisions (Phase 194, 2026-12-19)
 
 - NV4: `treeIdentityProblems` binds the executed tree to the sealed candidate (`candidateSha`, `treeSha`, `PINNED_INPUTS` digests, absent/malformed seal refusal) before `runGateCommands`; refusal exits 1 with no child/row, archived seal read-only via `--seal <file>`.
@@ -122,15 +130,16 @@ Progress: [████████░░] 83%
 - 191-01 discovery (pre-existing, out of scope): test/release-identity.test.mjs CHANGELOG-link test fails because archive commit b6cfeef4 moved .planning/v3.30-MILESTONE-AUDIT.md to .planning/milestones/ without updating 3 CHANGELOG links; fix queued in phases/191-postgresql-transaction-semantics/deferred-items.md
 - Phase 194 review residual (deferred to Phase 196 ledger): `scripts/qualify/lane-runner.mjs` still scopes the CR-03 archive write guard to `ARCHIVE_ROOT` instead of `.planning/milestones/`; out of phase-194 delta per plan 194-05 prohibition
 - Phase 194 IN-02 operator note (deferred): the fail-closed `git ls-files -v` refusal also rejects legitimate sparse-checkout `skip-worktree` entries; intentional per 194-05, no guard weakening
+- Phase 195 review findings (deferred to Phase 196 disposition, 0 critical / 4 warning / 2 info): guard scanner edge cases WR-01 (inline `- run: |` block scalar tracking), WR-02 (quoted `uses` ref + `#` comment parsing), WR-03 (uses-less workflow false failure), IN-01/IN-02; WR-04 pre-existing `d89-proof.yml:58-60` `${{ matrix.slot }}` interpolation in `run:` (static matrix, latent) — all 6 recorded `open` in `195-REVIEW-DISPOSITION.md`
 
 ## Session Continuity
 
-**Last session:** 2026-12-19T09:27:57.968Z
+**Last session:** 2026-12-19T12:10:00Z
 **Stopped at:** Phase 195 complete, ready to plan Phase 196
 **Resume file:** None
 
-- **Last action:** Phase 194 gap-closure wave 194-05/194-06 executed red-first and verified; re-review 0 critical / 1 warning / 2 info (all dispositioned, 0 open); post-merge gate `npm test` 3917 tests / 3875 pass / 1 pre-existing unrelated `test/release-identity.test.mjs` failure / 41 skipped; verifier 18/18 must-haves; UAT 6/6 prohibition checks pass; verification canonicalized to `passed`, phase.complete + transition to Phase 195.
-- **Next action:** Plan Phase 195 (CI supply-chain pinning + 26 semgrep accepted-risk rows) — `/gsd-plan-phase 195`.
+- **Last action:** Phase 195 executed (plan 195-01: 26 workflow refs pinned to 40-hex SHAs, guard `test/ci-action-pinning.test.mjs` red-first 26 violations → green 4/4, additive `195-SEMGREP-CLOSURE.md` closing 26 semgrep rows); review 0 critical / 4 warning / 2 info (6 open, deferred to Phase 196); Nyquist validated 0 gaps; `threats_open: 0`; verifier 5/5 must-haves; UAT 4/4 prohibition checks passed; verification canonicalized to `passed`, phase.complete + transition to Phase 196. Final gate: `npm test` 3921 tests / 3879 pass / 1 pre-existing unrelated `test/release-identity.test.mjs` failure / 41 skipped; `npm run lint` / `format:check` / `build` exit 0.
+- **Next action:** Plan Phase 196 (Campaign Close) — `/gsd-plan-phase 196`.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics

@@ -5,6 +5,14 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.1] — 2026-12-19 — phase 196 gap closure (v3.31 close review follow-up): 196-REVIEW WR-01..03, IN-01, IN-02 fixed; v3.31.0 close surface re-released
+
+- Review closure (plan 196-05): WR-01 REL-01 assertion message derives from EXPECTED_VERSION (history moved to comment); WR-02 pin guard fails closed on a multi-line uses scalar; WR-03 block-scalar header regex accepts trailing comments/indent indicators; IN-01 parseUsesRef only unwraps a whole quoted scalar; IN-02 archive-repoint obligation recorded in the milestone audit residual ledger; 196-REVIEW-DISPOSITION.md 0 open / 5 fixed.
+- Corrections: 196-VERIFICATION (gaps_found 28/29) flagged the 196-REVIEW disposition clause; 196-05 closed all five findings red-first; patch release 3.31.1 per AGENTS.md — the v3.31.0 tag remains immutable and untouched.
+- Release — version 3.31.1 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; integrated gate facts and publish record in the milestone audit.
+
+Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+
 ## [3.31.0] — 2026-12-19 — v3.31 Needs-Validation Verdicts close (phases 191–196): NV1–NV8 all fixed, CI actions pinned, 195 review closed
 
 - NV1–NV8 — the 8-row verdict ledger (.planning/v3.31-MILESTONE-AUDIT.md) records every lead terminal `fixed` with named regression tests and red-first commit SHAs; NV2's red evidence was re-observed against the pre-fix tree (`e1931b75^`) with the current test file and recorded verbatim.

@@ -95,7 +95,7 @@ test('REL-01: the manifest assertion message derives from the version under test
    immutable, so code-bearing fixes ship as a follow-up patch release).
    --------------------------------------------------------------------- */
 
-const EXPECTED_VERSION = '3.31.0';
+const EXPECTED_VERSION = '3.31.1';
 
 function rel01Message(expected) {
   return `package.json version must be ${expected} (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session`;

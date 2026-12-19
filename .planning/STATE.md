@@ -4,16 +4,16 @@ milestone: v3.31
 current_phase: 196
 current_phase_name: Campaign Close
 status: complete
-stopped_at: v3.31 shipped (v3.31.0) + v3.31.1 gap-closure patch shipped — phase 196 complete
-last_updated: "2026-12-19T20:54:35.843Z"
+stopped_at: Completed 196-08-PLAN.md (WR-04 fixed, disposition 0 open / 6 fixed)
+last_updated: "2026-12-19T21:15:43.770Z"
 last_activity: 2026-12-19
 last_activity_desc: v3.31.1 gap-closure patch released (plan 196-07); phase 196 complete
-state_head: c2f78eebb11e575fceea274e814614f39656b541
+state_head: c0c01662d4c3733d4377d9cac2fd1d0fa1f5a664
 progress:
   total_phases: 6
   completed_phases: 6
-  total_plans: 23
-  completed_plans: 23
+  total_plans: 26
+  completed_plans: 24
 milestone_name: Needs-Validation Verdicts
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 196 (Campaign Close) — COMPLETE (milestone v3.31 closed)
-Plan: 7 of 7
-Status: Milestone closed — release v3.31.0 + gap-closure patch v3.31.1 shipped
-Last activity: 2026-12-19 — Plan 196-07 executed the v3.31.1 gap-closure release
+Phase: 196 (Campaign Close) — gap closure round 2 in progress (plans 196-08..196-10)
+Plan: 8 of 10
+Status: WR-04 fixed red-first; 196-REVIEW-DISPOSITION closed to 0 open / 6 fixed — v3.31.2 release owned by 196-09/196-10
+Last activity: 2026-12-19 — Plan 196-08 fixed WR-04 (YAML uses-key spellings) and closed the review disposition
 
 Progress: [██████████] 100%
 
@@ -158,8 +158,8 @@ Progress: [██████████] 100%
 
 ## Session Continuity
 
-**Last session:** 2026-12-19T20:55:00.000Z
-**Stopped at:** v3.31 shipped (v3.31.0) + v3.31.1 gap-closure patch shipped — phase 196 complete
+**Last session:** 2026-12-19T21:15:43.675Z
+**Stopped at:** Completed 196-08-PLAN.md (WR-04 fixed, disposition 0 open / 6 fixed)
 **Resume file:** None
 
 - **Last action:** Plan 196-07 executed the v3.31.1 gap-closure release: `main` pushed and candidate `c2f78eeb` verified reachable, one-way tag push approved at the blocking-human checkpoint:decision, annotated tag `v3.31.1` created by explicit candidate SHA and pushed (object `7af86b38`, local == remote), tag-triggered run 50536312944 observed (overall `failure` via e2e, `docker-publish` `success`, image `ghcr.io/jmaillot/projects-studio:3.31.1`), audit Release & Tag Facts (v3.31.1) + Publish Record (v3.31.1) filled, gap-closure bookkeeping applied across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP.
@@ -213,6 +213,7 @@ Progress: [██████████] 100%
 | Phase 196 P05 | 4 min | 3 tasks | 4 files |
 | Phase 196 P06 | ~14 min (gate wall 688s) | 2 tasks | 5 files |
 | Phase 196 P07 | ~35 min (incl 18m CI watch) | 2 tasks | 6 files |
+| Phase 196 P08 | 3 min | 2 tasks | 3 files |
 
 ## Decisions
 
@@ -305,6 +306,7 @@ Progress: [██████████] 100%
 - [Phase 196]: 196-05: all five 196-REVIEW findings fixed red-first — WR-02 fail-closed split-uses scanner, WR-03 full block-scalar header indicator/comment support, IN-01 single-scalar parseUsesRef unwrap, WR-01 dynamic rel01Message/EXPECTED_VERSION, IN-02 archive-repoint obligation in the v3.31 residual ledger; 196-REVIEW-DISPOSITION.md closed to open: 0 / total: 5 (fix commits 1a70c4c2, 2373b0b5, c63b9ecb; ledger close caec3f29)
 - [Phase 196]: 196-06: release identity 3.31.1 synced red-first — candidate c2f78eebb11e575fceea274e814614f39656b541 (gate-green); integrated gate one chained run at the candidate (npm test 3922/3881/fail 0/41 skipped, lint+format:check+build exit 0, wall 688s); no tag, nothing pushed — v3.31.1 tag owned by 196-07
 - [Phase 196]: [196-07]: v3.31.1 patch release executed — one-way tag push approved at the blocking-human checkpoint; annotated tag v3.31.1 by explicit candidate SHA c2f78eeb (object 7af86b38), push verified local==remote; run 50536312944 observed (overall failure via unrelated e2e, docker-publish success, image :3.31.1) — recorded verbatim in the audit; no re-tag on failure per AGENTS.md
+- [Phase 196]: 196-08: WR-04 fixed red-first — USES_LINE/USES_SPLIT/BLOCK_HEADER accept whitespace-before-colon and quoted uses keys ((?:^|\s) anchor covering quoted block-scalar headers); flow-style { uses: ... } mappings documented not-enforced (suite header + audit residual row, deferred); 196-REVIEW-DISPOSITION hand-closed to open: 0 / total: 6 citing commit 9aa3d2ed
 
 ## Deferred Items
 

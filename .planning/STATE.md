@@ -4,16 +4,16 @@ milestone: v3.31
 current_phase: 196
 current_phase_name: Campaign Close
 status: complete
-stopped_at: Completed 196-09-PLAN.md
-last_updated: "2026-12-19T21:33:07.168Z"
+stopped_at: v3.31 milestone closed — release v3.31.0 + gap-closure patches v3.31.1/v3.31.2 shipped; phase 196 complete (196-10)
+last_updated: "2026-12-19T22:35:00.000Z"
 last_activity: 2026-12-19
-last_activity_desc: v3.31.1 gap-closure patch released (plan 196-07); phase 196 complete
-state_head: a6e2190104678126d86186c2c3b98e09c1026f93
+last_activity_desc: v3.31.2 gap-closure patch released (plan 196-10); milestone v3.31 fully closed
+state_head: 62378ea664ce3f610258ab11857826cabf0abbd4
 progress:
   total_phases: 6
   completed_phases: 6
   total_plans: 26
-  completed_plans: 25
+  completed_plans: 26
 milestone_name: Needs-Validation Verdicts
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 196 (Campaign Close) — gap closure round 2 in progress (plans 196-08..196-10)
-Plan: 9 of 10
-Status: WR-04 fixed red-first; 196-REVIEW-DISPOSITION closed to 0 open / 6 fixed — v3.31.2 release owned by 196-09/196-10
-Last activity: 2026-12-19 — Plan 196-08 fixed WR-04 (YAML uses-key spellings) and closed the review disposition
+Phase: 196 (Campaign Close) — gap closure round 2 complete (plans 196-08..196-10)
+Plan: 10 of 10
+Status: Milestone closed — release v3.31.0 + gap-closure patches v3.31.1/v3.31.2 shipped
+Last activity: 2026-12-19 — Plan 196-10 tagged and pushed v3.31.2 by explicit candidate SHA and closed the gap-closure bookkeeping
 
 Progress: [██████████] 100%
 
@@ -88,6 +88,14 @@ Progress: [██████████] 100%
 - Release identity synced to 3.31.1 red-first (release-identity commit `c2f78eebb11e575fceea274e814614f39656b541`); the single chained integrated gate facts are in `.planning/v3.31-MILESTONE-AUDIT.md` `### Integrated Gate (v3.31.1)`.
 - Annotated tag `v3.31.1` created by explicit candidate SHA (object `7af86b380a9e26fde5064913262e20f21eef8a3c`, `^{commit}` = candidate, `ls-remote` matches); tag-triggered run `50536312944` concluded overall `failure` via the unrelated `e2e` job while **`docker-publish` = `success`** (image `ghcr.io/jmaillot/projects-studio:3.31.1`) — `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts (v3.31.1) + Publish Record (v3.31.1).
 - The v3.31.0 tag stays untouched (object `48a70f945a5b5218bc7986a7755af1a41e9088bf`, target `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611`).
+
+## Gap closure (v3.31.2)
+
+- 2026-12-19: the incremental 196-REVIEW round (at commit `7fb3918a`) opened WR-04 (the only open finding) against the v3.31.1 close — the pin-guard scanner did not recognize whitespace-before-colon and quoted `uses`/`run`/`script` key spellings. The earlier v3.31.0/v3.31.1 baselines above stay history.
+- Plan 196-08 fixed WR-04 red-first — commit `9aa3d2ed`: `USES_LINE`/`USES_SPLIT`/`BLOCK_HEADER` accept whitespace-before-colon and quoted `uses`/`run`/`script` keys ((?:^|\s) anchor covering quoted block-scalar headers); the YAML flow-mapping limitation ({ uses: ... }) is documented not-enforced in the suite header beside the cross-major SHA-comment caveat; `196-REVIEW-DISPOSITION.md` closed to 0 open / 6 fixed.
+- Release identity synced to 3.31.2 red-first (release-identity commit `62378ea664ce3f610258ab11857826cabf0abbd4`); the single chained integrated gate facts are in `.planning/v3.31-MILESTONE-AUDIT.md` `### Integrated Gate (v3.31.2)` (npm test 3922/3881/fail 0/41 skipped, lint/format:check/build exit 0, wall 693s).
+- Annotated tag `v3.31.2` created by explicit candidate SHA (object `f08052529011304e222fa6cd84f7319bbd82b2c8`, `^{commit}` = candidate, `ls-remote` matches) after the one-way push was approved at the blocking-human checkpoint:decision; tag-triggered run `50546483169` concluded overall `failure` via the unrelated e2e job while **`docker-publish` = `success`** (image `ghcr.io/jmaillot/projects-studio:3.31.2`) — `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts (v3.31.2) + Publish Record (v3.31.2).
+- The v3.31.0 and v3.31.1 tags stay untouched (objects `48a70f945a5b5218bc7986a7755af1a41e9088bf` / `7af86b380a9e26fde5064913262e20f21eef8a3c`, targets `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611` / `c2f78eebb11e575fceea274e814614f39656b541`).
 
 ## Key Constraints (this milestone)
 
@@ -155,16 +163,18 @@ Progress: [██████████] 100%
 - DONE 196-03/196-04: release executed — release identity 3.31.0, integrated gate exit 0 at candidate `07c4569c`, annotated tag `v3.31.0` pushed, docker-publish success (run 50509049721)
 - RESOLVED 196-05: 196 review findings WR-01..WR-03, IN-01, IN-02 fixed red-first — 196-REVIEW-DISPOSITION.md 0 open
 - DONE 196-06/196-07: v3.31.1 gap-closure patch — release identity 3.31.1, integrated gate exit 0 at candidate `c2f78eeb`, annotated tag `v3.31.1` pushed, docker-publish `success` (run 50536312944)
+- RESOLVED 196-08: 196 review WR-04 fixed red-first — 196-REVIEW-DISPOSITION.md 0 open / 6 fixed
+- DONE 196-09/196-10: v3.31.2 gap-closure patch — release identity 3.31.2, integrated gate exit 0 at candidate `62378ea6`, annotated tag `v3.31.2` pushed, docker-publish `success` (run 50546483169)
 
 ## Session Continuity
 
-**Last session:** 2026-12-19T21:33:07.068Z
-**Stopped at:** Completed 196-09-PLAN.md
+**Last session:** 2026-12-19T22:35:00.000Z
+**Stopped at:** v3.31 milestone closed — release v3.31.0 + gap-closure patches v3.31.1/v3.31.2 shipped; phase 196 complete (196-10)
 **Resume file:** None
 
-- **Last action:** Plan 196-07 executed the v3.31.1 gap-closure release: `main` pushed and candidate `c2f78eeb` verified reachable, one-way tag push approved at the blocking-human checkpoint:decision, annotated tag `v3.31.1` created by explicit candidate SHA and pushed (object `7af86b38`, local == remote), tag-triggered run 50536312944 observed (overall `failure` via e2e, `docker-publish` `success`, image `ghcr.io/jmaillot/projects-studio:3.31.1`), audit Release & Tag Facts (v3.31.1) + Publish Record (v3.31.1) filled, gap-closure bookkeeping applied across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP.
+- **Last action:** Plan 196-10 executed the v3.31.2 gap-closure release: `main` pushed and candidate `62378ea6` verified reachable, one-way tag push approved at the blocking-human checkpoint:decision, annotated tag `v3.31.2` created by explicit candidate SHA and pushed (object `f0805252`, local == remote), tag-triggered run 50546483169 observed (overall `failure` via e2e, `docker-publish` `success`, image `ghcr.io/jmaillot/projects-studio:3.31.2`), audit Release & Tag Facts (v3.31.2) + Publish Record (v3.31.2) filled, gap-closure bookkeeping applied across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP.
 
-- **Next action:** Milestone v3.31 fully closed (23/23 plans, CLOSE-01 Complete) — no pending execution; next milestone cycle starts with `/gsd-new-milestone` when the operator is ready.
+- **Next action:** Milestone v3.31 fully closed (26/26 plans, CLOSE-01 Complete, patches v3.31.1 + v3.31.2 shipped) — no pending execution; next milestone cycle starts with `/gsd-new-milestone` when the operator is ready.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics
@@ -309,6 +319,7 @@ Progress: [██████████] 100%
 - [Phase 196]: [196-07]: v3.31.1 patch release executed — one-way tag push approved at the blocking-human checkpoint; annotated tag v3.31.1 by explicit candidate SHA c2f78eeb (object 7af86b38), push verified local==remote; run 50536312944 observed (overall failure via unrelated e2e, docker-publish success, image :3.31.1) — recorded verbatim in the audit; no re-tag on failure per AGENTS.md
 - [Phase 196]: 196-08: WR-04 fixed red-first — USES_LINE/USES_SPLIT/BLOCK_HEADER accept whitespace-before-colon and quoted uses keys ((?:^|\s) anchor covering quoted block-scalar headers); flow-style { uses: ... } mappings documented not-enforced (suite header + audit residual row, deferred); 196-REVIEW-DISPOSITION hand-closed to open: 0 / total: 6 citing commit 9aa3d2ed
 - [Phase 196]: 196-09: release identity 3.31.2 synced red-first — candidate 62378ea664ce3f610258ab11857826cabf0abbd4 (gate-green); integrated gate one chained run at the candidate (npm test 3922/3881/fail 0/41 skipped, lint+format:check+build exit 0, wall 693s); no tag, nothing pushed — v3.31.2 tag owned by 196-10
+- [Phase 196]: [196-10]: v3.31.2 patch release executed — one-way tag push approved at the blocking-human checkpoint; annotated tag v3.31.2 by explicit candidate SHA 62378ea6 (object f0805252), push verified local==remote; run 50546483169 observed (overall failure via unrelated e2e, docker-publish success, image :3.31.2) — recorded verbatim in the audit; v3.31.0 and v3.31.1 immutable per AGENTS.md (no re-tag on failure policy)
 
 ## Deferred Items
 
@@ -323,4 +334,4 @@ Items acknowledged and deferred at prior milestone closes, still suppressed at t
 
 ## Operator Next Steps
 
-- Milestone v3.31 fully closed (23/23 plans; release v3.31.0 + gap-closure patch v3.31.1 shipped, CLOSE-01 Complete). Next cycle starts with `/gsd-new-milestone` when the operator is ready.
+- Milestone v3.31 fully closed (26/26 plans; release v3.31.0 + gap-closure patches v3.31.1 and v3.31.2 shipped, CLOSE-01 Complete). Next cycle starts with `/gsd-new-milestone` when the operator is ready.

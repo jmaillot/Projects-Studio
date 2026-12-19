@@ -5,6 +5,15 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.0] — 2026-12-19 — v3.31 Needs-Validation Verdicts close (phases 191–196): NV1–NV8 all fixed, CI actions pinned, 195 review closed
+
+- NV1–NV8 — the 8-row verdict ledger (.planning/v3.31-MILESTONE-AUDIT.md) records every lead terminal `fixed` with named regression tests and red-first commit SHAs; NV2's red evidence was re-observed against the pre-fix tree (`e1931b75^`) with the current test file and recorded verbatim.
+- CI-01/CI-02 — 26 workflow `uses:` refs pinned to 40-hex SHAs over 8 actions (guard `test/ci-action-pinning.test.mjs`); the 26 semgrep accepted-risk rows recorded closed in `.planning/phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md`.
+- Review closure — 195 WR-01..WR-04 + IN-01/IN-02 fixed red-first (guard scanner hardened, `d89-proof.yml` PROOF_SLOT env indirection); 192/193/194 deferred rows recorded terminal in the v3.31 residual ledger; 3 broken v3.30 archive links healed.
+- Release — version 3.31.0 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; integrated gate green at the release-identity candidate (run details and publish record in the milestone audit).
+
+Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+
 ## [3.30.2] — 2026-12-17 — phase 190 review round 2 (v3.30 campaign close): 190-REVIEW findings CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06 fixed — re-release of the v3.30.1 close surface
 
 - CR-03 + CR-04 (plan 190-15): member DELETE/PATCH transactions re-enforce the admin rank on the fresh actor (keyed adminOnly → 403) and preserve the instance-admin synthetic owner actor across leave/DELETE/PATCH without creating membership rows.

@@ -1,140 +1,69 @@
 ---
 phase: 196-campaign-close
-reviewed: 2026-12-19T16:32:52Z
+reviewed: 2026-12-19T20:59:54Z
 depth: standard
 files_reviewed: 5
 files_reviewed_list:
-  - .github/workflows/d89-proof.yml
-  - CHANGELOG.md
   - package.json
-  - test/ci-action-pinning.test.mjs
+  - package-lock.json
   - test/release-identity.test.mjs
+  - test/ci-action-pinning.test.mjs
+  - CHANGELOG.md
 findings:
   critical: 0
-  warning: 3
-  info: 2
-  total: 5
+  warning: 1
+  info: 0
+  total: 1
 status: issues_found
 ---
 
 # Phase 196: Code Review Report
 
-**Reviewed:** 2026-12-19T16:32:52Z
+**Reviewed:** 2026-12-19T20:59:54Z
 **Depth:** standard
 **Files Reviewed:** 5
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the Phase 196 delta (`770bd506`, `df5b535d`, `977df8ef`, `07c4569c`) across the
-workflow, changelog, manifest, and the two guard suites. Verification run locally:
-`node --test test/ci-action-pinning.test.mjs test/release-identity.test.mjs` → 6/6 pass;
-`npx prettier --check` on all five files → clean; `npx eslint` on both test files → exit 0.
-Version surfaces agree (package.json 3.31.0, lockfile root 3.31.0, packages[""] 3.31.0,
-CHANGELOG first heading 3.31.0).
+Incremental re-review of the phase 196 gap-closure delta since `703958af2c852255afe660386aa7a8cd7dcf7ad3` (plans 196-05, 196-06, 196-07), covering the release-identity bump to 3.31.1 (`package.json`, `package-lock.json` root + `packages[""]`, `EXPECTED_VERSION`, CHANGELOG first heading — all agree, verified directly), the CHANGELOG `[3.31.1]` entry and its relative links (both audit/ROADMAP/REQUIREMENTS targets exist and the in-file link sweep passes), and the hardened pin-guard scanner/parser in `test/ci-action-pinning.test.mjs`.
 
-The `PROOF_SLOT` env indirection in `d89-proof.yml` is correct (no shell interpolation of
-`matrix.slot` remains in the run body; the upload-artifact `with:` expressions receive the
-trusted matrix value only). The CHANGELOG archive-link repairs resolve and the v3.31 audit
-path exists.
+All five prior findings (WR-01..WR-03, IN-01, IN-02 at `703958af`) are verified fixed in the current code: the REL-01 message is derived from `EXPECTED_VERSION` via `rel01Message()`, the split `uses:` scalar fails closed, block-scalar headers accept the full indicator set and trailing comments, `parseUsesRef()` only unwraps a whole single-quoted scalar and splits the comment before unwrapping, and the IN-02 archive-repoint obligation is recorded in the audit residual ledger. The two suites run 7/7 green; `prettier --check` and `eslint` are clean on the changed JS files; the `v3.31.1` tag points at the 196-06 candidate `c2f78eeb` and every later commit is `.planning`-only.
 
-Remaining defects are in the hardened guard suite and the release-identity assertion message:
-the scanner still has a concrete blind spot (multi-line `uses:` value) and a verified
-false-positive shape for block-scalar headers, `parseUsesRef` mis-parses a quote-bracketed
-comment, and the REL-01 assertion message advertises a stale expected version.
+One residual scanner gap (pre-existing, not one of the five closed findings) remains in `test/ci-action-pinning.test.mjs`: the guard's `uses:` and block-scalar header patterns assume the key separator is literally `key:` with no whitespace before the colon and no quoting, so valid YAML spellings of a `uses` mapping are not recognized — a `uses : <mutable ref>` line bypasses the guard entirely instead of being reported.
 
 ## Warnings
 
-### WR-01: REL-01 assertion message advertises a stale expected version
+### WR-04: Pin-guard scanner misses valid YAML spellings of the `uses` key (guard bypass)
 
-**File:** `test/release-identity.test.mjs:37`
-**Issue:** The message begins `package.json version must be 3.29.12 (REL-01, D-121-5)` while
-the assertion immediately above expects `'3.31.0'`. The line was edited this phase (literal
-bump + appended v3.31.0 clause) but the leading "must be 3.29.12" claim was left intact. When
-the gate fails, the operator-facing message points at the wrong version — exactly the
-misrelease scenario the gate exists to stop (REL-01). The ever-growing append-only history
-string also makes the failure output hard to read.
-**Fix:** Make the expected version dynamic and move the history into a comment (or a
-separate constant), e.g.:
+**File:** `test/ci-action-pinning.test.mjs:79` and `test/ci-action-pinning.test.mjs:83-94`
+**Issue:** The line classifier requires the literal token `uses:` and the block-scalar header requires the literal token `(run|script):`. YAML accepts whitespace before the mapping-value indicator (`uses : actions/checkout@v7` parses with key `uses`), quoted keys (`"uses": actions/checkout@v7`), and flow mappings (`{ uses: actions/checkout@v7 }`). None of these match either `/^\s*(?:-\s+)?uses:\s*(.+?)\s*$/` or the fail-closed split regex `/^\s*(?:-\s+)?uses:\s*$/` (verified: both return `false` for `  - uses : actions/checkout@v7`), so `scanUsesLines()` returns zero hits and the CI-01/CI-02 guard passes with a mutable `@v7` action reference in the workflow tree. The same key-spacing assumption in the block-scalar header regex (`/\b(run|script):\s*[|>].../`) also fails to recognize `run : |`, so shell content in such a valid block scalar is classified as a mapping and produces false-positive violations (the WR-03 class). The guard's documented contract is "every `uses:` reference across `.github/workflows/*.yml` must be pinned"; this is a silent fail-open path in the supply-chain guard, analogous to the closed WR-02 multi-line bypass.
+**Fix:**
 ```js
-const EXPECTED_VERSION = '3.31.0';
-assert.equal(pkg.version, EXPECTED_VERSION,
-  `package.json version must be ${EXPECTED_VERSION} (REL-01, D-121-5)`);
-// release history: ... v3.31.0 closes the Needs-Validation Verdicts milestone ...
-```
+/* Allow optional whitespace before the value indicator and an optional quoted key. */
+const USES_LINE = /^\s*(?:-\s+)?(?:"uses"|'uses'|uses)\s*:\s*(.+?)\s*$/;
+const USES_SPLIT = /^\s*(?:-\s+)?(?:"uses"|'uses'|uses)\s*:\s*$/;
+const BLOCK_HEADER =
+  /\b(?:"run"|'run'|run|"script"|'script'|script)\s*:\s*[|>](?:[1-9][-+]?|[-+][1-9]?)?\s*(?:#.*)?$/;
 
-### WR-02: Pin guard silently misses a multi-line `uses:` scalar (guard bypass)
-
-**File:** `test/ci-action-pinning.test.mjs:75` (with `scanUsesLines`, lines 52-79)
-**Issue:** The scanner only recognizes `uses:` values that appear on the same line
-(`/^\s*(?:-\s+)?uses:\s*(.+?)\s*$/`). YAML allows the value on the following indented line:
-```yaml
-- uses:
-    actions/checkout@v7
-```
-GitHub Actions parses this as `uses: actions/checkout@v7`. Verified against the extracted
-scanner: `scanUsesLines` returns 0 hits and `pinViolations` returns 0 violations, so a
-mutable tag can land in a workflow without tripping the guard whose stated invariant
-(header line 8) is "every `uses:` reference across .github/workflows/*.yml must be pinned".
-**Fix:** Fail closed on the split shape — after the existing match attempt, add:
-```js
-if (/^\s*(?:-\s+)?uses:\s*$/.test(line)) {
-  hits.push({ file, lineNo, raw: '' }); // empty ref → pinViolations flags @(none)
+if (BLOCK_HEADER.test(line)) {
+  blockIndent = keyIndent;
+  return;
+}
+const m = line.match(USES_LINE);
+if (m) {
+  hits.push({ file, lineNo, raw: m[1] });
+  return;
+}
+if (USES_SPLIT.test(line)) {
+  hits.push({ file, lineNo, raw: '' });
   return;
 }
 ```
-(or parse the workflow with a real YAML parser, which also closes any other layout variant).
-
-### WR-03: Block-scalar header regex produces false-positive violations on valid YAML
-
-**File:** `test/ci-action-pinning.test.mjs:71`
-**Issue:** `/\b(run|script):\s*[|>][-+]?\s*$/` rejects valid headers with a trailing comment
-(`run: | # shell`) or two indicator characters (`run: |2-`, `run: |+2`). When the header is
-not recognized, `blockIndent` stays `-1` and every script line that starts with `uses:` is
-classified as a workflow mapping. Verified:
-```yaml
-steps:
-  - run: | # shell
-      uses: actions/checkout@v7
-```
-yields the violation `<fixture>:3: actions/checkout must use a 40-hex commit SHA (found @v7)`
-on a line that is shell text. Fails closed, but will break the CI gate on a legitimate
-workflow edit unrelated to action pinning.
-**Fix:** Allow an optional comment and the full indicator set:
-```js
-if (/\b(run|script):\s*[|>][-+]?[-+]?\s*(?:#.*)?$/.test(line)) {
-```
-(note `[-+]?[-+]?` also catches the `|2-` / `|-2` ordering; add `[1-9]` before indicators if
-you want explicit indentation indicators covered).
-
-## Info
-
-### IN-01: Quote-unwrapping regex mis-parses when the comment is itself quoted
-
-**File:** `test/ci-action-pinning.test.mjs:90` (`parseUsesRef`)
-**Issue:** `value.match(/^(['"])(.*)\1$/s)` is greedy and runs before the `#` split. A value
-whose first and last characters are quote characters — e.g.
-`'actions/checkout@<sha>' # 'v7.0.1'` — is unwrapped across the entire string, producing
-`ref = "actions/checkout@<sha>'"` and a bogus "must use a 40-hex commit SHA (found @<sha>')"
-violation (verified). Fails closed and is unlikely in current workflows, but the parser is
-now shared by both checks and this shape is cheap to exclude.
-**Fix:** Only unwrap the whole value when it is a single quoted scalar containing no
-unquoted `#` comment, then split on `#` and strip quotes from `rawRef` only.
-
-### IN-02: New v3.31.0 CHANGELOG link points at the .planning root, not the archive
-
-**File:** `CHANGELOG.md:17`
-**Issue:** The new entry links `[Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md)`, while
-this same phase healed the v3.30 links to `.planning/milestones/v3.30-MILESTONE-AUDIT.md`
-because archived evidence moves. The v3.31 link resolves today, but the identical break will
-recur the moment v3.31 is archived to `.planning/milestones/` (the release-identity link
-sweep will then go red again).
-**Fix:** Either note in the milestone close record / residual ledger that the v3.31 link must
-be repointed at archive time, or write the link with the archive destination once the audit
-is moved. (No change needed if the v3.31 audit intentionally remains at the .planning root.)
+Add fixture cells asserting `pinViolations('steps:\n  - uses : actions/checkout@v7', '<fixture>')` and the quoted-key form are reported, and that `run : |` shell `uses:` text is skipped. (Flow-style `{ uses: ... }` mappings are a further edge — if kept out of scope, document that limitation next to the existing cross-major SHA-comment caveat in the suite header.)
 
 ---
 
-_Reviewed: 2026-12-19T16:32:52Z_
+_Reviewed: 2026-12-19T20:59:54Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

@@ -1,5 +1,17 @@
 # Milestones
 
+## v3.31 Needs-Validation Verdicts (Shipped: 2026-12-19; v3.31.0 2026-12-19)
+**Phases completed:** 6 phases (191–196), 20 plans (196-01..196-04)
+
+**Key accomplishments:**
+- **191 — PostgreSQL transaction semantics (NV1, NV6):** reusable live-PG harness; NV1 `db.tx` facade atomicity; NV6 doc-PUT revision guard — validated against a local Postgres container.
+- **192 — Proxy & client identity (NV2, NV5):** compose TRUST_PROXY default + docs; X-Forwarded-For throttle evasion under TRUST_PROXY.
+- **193 — Client & OIDC surfaces (NV3, NV8):** member-color avatar style injection; OIDC redirect_uri derivation when APP_URL unset.
+- **194 — Delivery & tooling integrity (NV4, NV7):** qualification gate sealed-candidate tree binding; webhook delivery claim-overlap double-send fix.
+- **195 — CI supply-chain pinning (CI-01, CI-02):** 26 GitHub Actions `uses:` references pinned to 40-hex SHAs with a red-first guard test; 26 semgrep accepted-risk rows closed.
+- **196 — Campaign close (CLOSE-01):** 8-row verdict ledger NV1–NV8 all terminal `fixed` (none needs-validation), 195 review findings fixed red-first to 0 open, release identity 3.31.0 red-first, integrated gate exit 0 at candidate `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611`, annotated tag `v3.31.0` pushed by explicit SHA, `docker-publish` confirmed success (run 50509049721, overall `failure` via the unrelated e2e job).
+- **Full record:** [v3.31-MILESTONE-AUDIT.md](v3.31-MILESTONE-AUDIT.md).
+
 ## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-17; v3.30.0 2026-12-16, gap closure v3.30.1 + review round 2 v3.30.2 shipped 2026-12-17)
 **Phases completed:** 6 phases (185–190), 34 plans (24 at v3.30.0 + 6 gap-closure plans 190-09..190-14 + 4 post-v3.30.1 review plans 190-15..190-18), 52 tasks
 

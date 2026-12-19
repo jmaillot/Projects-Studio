@@ -4,17 +4,17 @@ milestone: v3.31
 milestone_name: Needs-Validation Verdicts
 current_phase: 196
 current_phase_name: Campaign Close
-status: executing
-stopped_at: Completed 196-03-PLAN.md
-last_updated: "2026-12-19T15:49:34.003Z"
+status: complete
+stopped_at: v3.31 shipped — phase 196 complete, milestone closed (tag v3.31.0, docker-publish success)
+last_updated: "2026-12-19T16:35:00.000Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 196 execution started
-state_head: b52ff1de78afce24866c7ee56bd8b73abae4e655
+last_activity_desc: v3.31.0 release executed and milestone closed (plan 196-04)
+state_head: 07c4569c6596b75fdc9ec1b68ec74a49bd4b5611
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 20
-  completed_plans: 18
+  completed_plans: 20
 ---
 
 # STATE.md
@@ -45,7 +45,7 @@ Progress: [████████░░] 83%
 | 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Complete 2026-12-18 |
 | 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Complete 2026-12-19 |
 | 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Complete 2026-12-19 |
-| 196 | Campaign close — 8-row verdict ledger NV1–NV8 terminal, integrated gate, code-review disposition, release sequence | CLOSE-01 | Pending |
+| 196 | Campaign close — 8-row verdict ledger NV1–NV8 terminal, integrated gate, code-review disposition, release sequence | CLOSE-01 | Complete 2026-12-19 |
 
 ## Entering Baseline (v3.28 close)
 
@@ -59,6 +59,13 @@ Progress: [████████░░] 83%
 - Gate: `npm test` 3825 tests / 3791 pass / **fail 0** / 34 skipped, exit 0; `npm run lint` exit 0; `npm run format:check` exit 0; `npm run build` (prebuild `node scripts/i18n-scan.mjs` + `vite build`) exit 0
 - Ledger: 20/20 confirmed findings `fixed` (10 audit-medium + 10 audit-low) — `.planning/v3.30-MILESTONE-AUDIT.md`; all 185–189 disposition ledgers at zero open rows
 - Semgrep: `--config auto` re-sweep exit 0 (local 1.189.0 CLI, `npx semgrep` deviation recorded), 91 results / 9 errors / 541 files, triage 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated — `.planning/phases/190-campaign-close/evidence/`
+
+## Close Baseline (v3.31 close)
+
+- Candidate: `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611` (release-identity commit; `state_head` is the tagged candidate) — gate 2026-12-19 15:37:15Z → 15:48:37Z UTC, one chained run, rc=0 (`.planning/v3.31-MILESTONE-AUDIT.md` Integrated Gate)
+- Gate: `npm test` 3921 tests / 3880 pass / **fail 0** / 41 skipped, exit 0; `npm run lint` exit 0; `npm run format:check` exit 0; `npm run build` (prebuild `node scripts/i18n-scan.mjs` + `vite build`) exit 0
+- Release: annotated tag `v3.31.0` by explicit candidate SHA (object `48a70f945a5b5218bc7986a7755af1a41e9088bf`, `^{commit}` = candidate, `ls-remote` matches) — run 50509049721, overall `failure` via the unrelated `e2e` job, **`docker-publish` = `success`** (image `ghcr.io/jmaillot/projects-studio:3.31.0`) — `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record
+- Ledger: 8/8 needs-validation leads NV1–NV8 terminal `fixed` with named red-first regression tests — `.planning/v3.31-MILESTONE-AUDIT.md`; 195 review disposition 0 open; 26 CI actions pinned to 40-hex SHAs
 
 ## Gap closure (v3.30.1)
 
@@ -84,6 +91,11 @@ Progress: [████████░░] 83%
 - **Zero new deps; pins discipline** as usual (data-a/v/r, verbs, locales ×5); phase numbering continues from v3.30 Phase 190.
 
 ## Accumulated Context
+
+### Decisions (Phase 196, 2026-12-19)
+
+- Release sequence: `main` pushed `3be94da0..cdf845c5` with no tag yet (tracer task verified origin/main reaches the gated candidate); annotated tag `v3.31.0` created by the explicit 40-hex candidate SHA `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611` extracted from the audit Integrated Gate row — never HEAD~1 or a relative ref — after the user approved the one-way tag push at the checkpoint:decision (gate blocking-human).
+- Publish observation: tag-triggered run `50509049721` concluded overall `failure` via the unrelated `e2e` job (4 failed in `e2e/time-timer-flows.spec.mjs` 172-02-02, 159 passed) while `docker-publish` = `success` (image `ghcr.io/jmaillot/projects-studio:3.31.0`, `:3.31`, `:latest`) — recorded verbatim in `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record; no re-tag on failure per AGENTS.md.
 
 ### Decisions (Phase 195, 2026-12-19)
 
@@ -125,17 +137,20 @@ Progress: [████████░░] 83%
 
 ### Blockers
 
--
-- 191-01 discovery (pre-existing, out of scope): test/release-identity.test.mjs CHANGELOG-link test fails because archive commit b6cfeef4 moved .planning/v3.30-MILESTONE-AUDIT.md to .planning/milestones/ without updating 3 CHANGELOG links; fix queued in phases/191-postgresql-transaction-semantics/deferred-items.md
-- Phase 194 review residual (deferred to Phase 196 ledger): `scripts/qualify/lane-runner.mjs` still scopes the CR-03 archive write guard to `ARCHIVE_ROOT` instead of `.planning/milestones/`; out of phase-194 delta per plan 194-05 prohibition
-- Phase 194 IN-02 operator note (deferred): the fail-closed `git ls-files -v` refusal also rejects legitimate sparse-checkout `skip-worktree` entries; intentional per 194-05, no guard weakening
-- Phase 195 review findings (deferred to Phase 196 disposition, 0 critical / 4 warning / 2 info): guard scanner edge cases WR-01 (inline `- run: |` block scalar tracking), WR-02 (quoted `uses` ref + `#` comment parsing), WR-03 (uses-less workflow false failure), IN-01/IN-02; WR-04 pre-existing `d89-proof.yml:58-60` `${{ matrix.slot }}` interpolation in `run:` (static matrix, latent) — all 6 recorded `open` in `195-REVIEW-DISPOSITION.md`
+- (none open — milestone closed)
+- RESOLVED 196-02: 191-01 discovery — test/release-identity.test.mjs CHANGELOG-link test fails after archive commit b6cfeef4 moved .planning/v3.30-MILESTONE-AUDIT.md; 3 CHANGELOG links healed red-first by plan 196-02 (see 196-REVIEW/audit residual ledger)
+- RESOLVED 196-02 (recorded in the v3.31 residual ledger): Phase 194 review residual — `scripts/qualify/lane-runner.mjs` CR-03 archive write guard scope; accepted as residual per the ledger rationale
+- CLOSED (operator note, no action): Phase 194 IN-02 — fail-closed `git ls-files -v` refusal rejects legitimate sparse-checkout `skip-worktree` entries; intentional per 194-05, no guard weakening
+- RESOLVED 196-02: Phase 195 review findings (WR-01..WR-04, IN-01, IN-02) — all 6 fixed red-first with guard-scanner hardening + `d89-proof.yml` env-indirection; `195-REVIEW-DISPOSITION.md` closed to 0 open
+- DONE 196-03/196-04: release executed — release identity 3.31.0, integrated gate exit 0 at candidate `07c4569c`, annotated tag `v3.31.0` pushed, docker-publish success (run 50509049721)
 
 ## Session Continuity
 
-**Last session:** 2026-12-19T15:49:33.910Z
-**Stopped at:** Completed 196-03-PLAN.md
+**Last session:** 2026-12-19T16:35:00.000Z
+**Stopped at:** v3.31 shipped — phase 196 complete, milestone closed
 **Resume file:** None
+
+- **Last action:** Plan 196-04 executed the release: `main` pushed and candidate verified reachable, one-way tag push approved at the checkpoint:decision, annotated tag `v3.31.0` created by explicit candidate SHA and pushed, tag-triggered run 50509049721 observed (overall `failure` via e2e, `docker-publish` `success`), audit Release & Tag Facts + Publish Record filled, closure bookkeeping applied across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP.
 
 - **Last action:** Phase 195 executed (plan 195-01: 26 workflow refs pinned to 40-hex SHAs, guard `test/ci-action-pinning.test.mjs` red-first 26 violations → green 4/4, additive `195-SEMGREP-CLOSURE.md` closing 26 semgrep rows); review 0 critical / 4 warning / 2 info (6 open, deferred to Phase 196); Nyquist validated 0 gaps; `threats_open: 0`; verifier 5/5 must-haves; UAT 4/4 prohibition checks passed; verification canonicalized to `passed`, phase.complete + transition to Phase 196. Final gate: `npm test` 3921 tests / 3879 pass / 1 pre-existing unrelated `test/release-identity.test.mjs` failure / 41 skipped; `npm run lint` / `format:check` / `build` exit 0.
 - **Next action:** Plan Phase 196 (Campaign Close) — `/gsd-plan-phase 196`.

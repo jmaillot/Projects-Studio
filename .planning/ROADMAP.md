@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 🚧 **v3.31 Needs-Validation Verdicts** (started 2026-12-17) — give each of the 8 needs-validation leads NV1–NV8 a terminal verdict (fixed with a named red-first regression test, or accepted-risk with observed rationale; NV1/NV6 validated against a live local PostgreSQL container) and pin every GitHub Actions reference in `.github/workflows/` to a full commit SHA (closing the 26 accepted-risk semgrep rows). 6 phases (191–196), 11 requirements. **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md)
+- ✅ **v3.31 Needs-Validation Verdicts** (started 2026-12-17, shipped 2026-12-19 as `v3.31.0`) — give each of the 8 needs-validation leads NV1–NV8 a terminal verdict (fixed with a named red-first regression test, or accepted-risk with observed rationale; NV1/NV6 validated against a live local PostgreSQL container) and pin every GitHub Actions reference in `.github/workflows/` to a full commit SHA (closing the 26 accepted-risk semgrep rows). 6 phases (191–196), 11 requirements. **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md)
 - ✅ **v3.30 SEC-06+ Medium/Low Campaign** (shipped 2026-12-17; releases `v3.30.0` + `v3.30.1` + `v3.30.2`) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (10 medium + 10 low, audit-severity corrected; 6 phases 185–190, 34 plans). **Details:** [milestones/v3.30-ROADMAP.md](milestones/v3.30-ROADMAP.md) · **Ledger:** [milestones/v3.30-MILESTONE-AUDIT.md](milestones/v3.30-MILESTONE-AUDIT.md)
 - ✅ **v3.29 Security High Fixes** (shipped 2026-12-15) — fix every confirmed high finding of security audit `projects-studio-run-1` (source `bbcac375`): the 5 high findings plus all audit/review residuals, each with a regression test that fails without the fix. 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. **Details:** [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md)
 - ✅ **v3.28 Zero Open** (shipped 2026-12-13) — close without exception every remaining open or poorly-sealed point; `audit-open` structurally empty at close. 3 phases, 14 plans, release `v3.28.0`. **Details:** [milestones/v3.28-ROADMAP.md](milestones/v3.28-ROADMAP.md)
@@ -15,7 +15,7 @@
 - [x] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset) (completed 2026-12-18)
 - [x] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send) (completed 2026-12-19)
 - [x] **Phase 195: CI Supply-Chain Pinning** - pin every GitHub Actions reference to a full 40-hex commit SHA, add the pinning guard test, close the 26 semgrep accepted-risk rows (completed 2026-12-19)
-- [ ] **Phase 196: Campaign Close** - 8-row verdict ledger (NV1–NV8 terminal, none needs-validation), integrated gate, code-review disposition, release sequence
+- [x] **Phase 196: Campaign Close** - 8-row verdict ledger (NV1–NV8 terminal, none needs-validation), integrated gate, code-review disposition, release sequence (completed 2026-12-19)
 
 <details>
 <summary>✅ v3.30 SEC-06+ Medium/Low Campaign (Phases 185–190) — SHIPPED 2026-12-17</summary>
@@ -55,8 +55,8 @@
 - Phase 196: Campaign Close
   - [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
   - [x] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
-  - [ ] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
-  - [ ] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
+  - [x] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
+  - [x] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
 
 ## Phase Details
 
@@ -148,18 +148,19 @@
   4. Integrated gate at the release candidate: `npm test` (0 fail), `npm run lint`, `npm run format:check`, and `npm run build` all exit 0; code-review findings on the milestone diff are dispositioned (0 open) or documented with rationale.
   5. Release sequence executed per the repo tagging rule: `package.json` version synced (minor bump from v3.30.2), CHANGELOG updated, annotated tag created by explicit commit SHA and pushed, `docker-publish` confirmed success, and REQUIREMENTS/STATE/PROJECT/MILESTONES closed.
 
-**Plans**: 2/4 plans executed
+**Plans**: 4/4 plans complete (196-01..196-04)
+**Release**: v3.31.0 — annotated tag by explicit candidate SHA `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611` (object `48a70f945a5b5218bc7986a7755af1a41e9088bf`), pushed 2026-12-19; tag-triggered run `50509049721` observed with `docker-publish` = `success` (overall `failure` via the unrelated e2e job) — `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record
 **Wave 1**
 - [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
+- [x] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
+- [x] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
+- [x] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
 
 ## Progress
 
@@ -173,7 +174,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
 | 195. CI Supply-Chain Pinning | 1/1 | Complete    | 2026-12-19 |
-| 196. Campaign Close | 2/4 | In Progress|  |
+| 196. Campaign Close | 4/4 | Complete | 2026-12-19 |
 
 ## Backlog
 

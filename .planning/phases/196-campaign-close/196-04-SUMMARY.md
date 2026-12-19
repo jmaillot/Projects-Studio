@@ -110,3 +110,7 @@ None — no stubs introduced; all records cite observed git/gh facts.
 ## Source Audit
 
 GOAL: SC5 release sequence per repo tagging rule — DONE. REQ: CLOSE-01 — Complete (traceability). RESEARCH: 196-RESEARCH.md release pitfalls (explicit-SHA tagging, verbatim gh recording, no re-tag on failure) — followed. CONTEXT: v3.30 close precedent (190-14-SUMMARY.md) — release facts and publish-record shapes mirrored.
+
+## Self-Check: PASSED
+
+- All 6 output files found on disk; all 3 plan commits found in git log; tag v3.31.0 verified as type `tag` pointing at the gated candidate.

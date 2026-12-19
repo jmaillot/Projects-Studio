@@ -131,6 +131,7 @@
   4. `npm test`, `npm run lint`, and `npm run format:check` exit 0; workflows remain valid YAML and the `v*` tag trigger for `docker-publish` is unchanged.
 
 **Plans**: TBD
+- [ ] 195-01-PLAN.md
 
 ### Phase 196: Campaign Close
 
@@ -157,7 +158,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 192. Proxy & Client Identity | 3/3 | Complete    | 2026-12-18 |
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
-| 195. CI Supply-Chain Pinning | 0/TBD | Not started | - |
+| 195. CI Supply-Chain Pinning | 0/1 | Planned    |  |
 | 196. Campaign Close | 0/TBD | Not started | - |
 
 ## Backlog

@@ -30,8 +30,8 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 
 ### CI supply-chain pinning (CI)
 
-- [ ] **CI-01**: every `actions/*` and `docker/*` reference in `.github/workflows/*.yml` (`actions/checkout`, `setup-node`, `upload-artifact`, `upload-pages-artifact`, `deploy-pages`, `docker/login-action`, `metadata-action`, `build-push-action`) is pinned to a full 40-hex commit SHA with the human-readable version in a trailing comment — no mutable major tag remains.
-- [ ] **CI-02**: a repository check/test guards the SHA-pinning invariant (no mutable `uses: owner/action@vN` reference in `.github/workflows/`) and the semgrep accepted-risk triage records the 26 GitHub Actions mutable-tag rows as closed.
+- [x] **CI-01**: every `actions/*` and `docker/*` reference in `.github/workflows/*.yml` (`actions/checkout`, `setup-node`, `upload-artifact`, `upload-pages-artifact`, `deploy-pages`, `docker/login-action`, `metadata-action`, `build-push-action`) is pinned to a full 40-hex commit SHA with the human-readable version in a trailing comment — no mutable major tag remains.
+- [x] **CI-02**: a repository check/test guards the SHA-pinning invariant (no mutable `uses: owner/action@vN` reference in `.github/workflows/`) and the semgrep accepted-risk triage records the 26 GitHub Actions mutable-tag rows as closed.
 
 ### Campaign close (CLOSE)
 
@@ -63,6 +63,6 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 | NV6 | Phase 191 | Complete |
 | NV7 | Phase 194 | Complete |
 | NV8 | Phase 193 | Complete |
-| CI-01 | Phase 195 | Pending |
-| CI-02 | Phase 195 | Pending |
+| CI-01 | Phase 195 | Complete |
+| CI-02 | Phase 195 | Complete |
 | CLOSE-01 | Phase 196 | Pending |

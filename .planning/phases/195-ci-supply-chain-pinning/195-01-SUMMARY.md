@@ -197,3 +197,11 @@ None - no external service configuration required.
 ---
 *Phase: 195-ci-supply-chain-pinning*
 *Completed: 2026-12-19*
+
+## Self-Check: PASSED
+
+- All 6 created/modified files exist on disk (guard test, closure record, SUMMARY, 3 workflows).
+- All 4 commits present in history: `78171290` (red test), `f6469fa9` (pin), `90fda02d` (closure record), `27b2da53` (metadata).
+- Measured `git rev-list --count a73baa13..HEAD` = 4 (3 task commits + 1 metadata commit); frontmatter `commits: 3` records the task commits at SUMMARY write time per the #3968 contract.
+- Re-ran at close: guard 4/4, focused suites 11/11, lint 0, format:check 0, archived-triage baseline diff exit 0.
+

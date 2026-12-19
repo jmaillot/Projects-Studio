@@ -1,6 +1,7 @@
 # Milestones
 
-## v3.31 Needs-Validation Verdicts (Shipped: 2026-12-19; v3.31.0 2026-12-19)
+## v3.31 Needs-Validation Verdicts (Shipped: 2026-12-19)
+**Release:** v3.31.0 (2026-12-19) — annotated tag at candidate `07c4569c`, `docker-publish` confirmed success (run `50509049721`)
 **Phases completed:** 6 phases (191–196), 20 plans (196-01..196-04)
 
 **Key accomplishments:**

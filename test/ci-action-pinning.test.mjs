@@ -14,8 +14,12 @@
     - SC4: the `v*` tag trigger (ci.yml:6), the docker-publish tag gate
       (ci.yml:136), and the workflow permissions blocks are unchanged
     - the scanner skips full-line comments and YAML block scalars
-      (run: | / run: >), strips quotes, and exempts ./ and docker://
-      references — a `uses:` line inside a shell script is not a pin
+      (run: | / run: >, whose headers may carry the full indicator set
+      `|2-` / `|-2` / `|+2` and a trailing `# comment`) and fails CLOSED
+      on a split/multi-line `uses:` scalar (a `uses:` line with no
+      same-line value produces a hit with an empty raw ref, so
+      pinViolations reports it) — a mutable multi-line value or shell
+      text cannot bypass the guard
     - the `# vX.Y.Z` version comment is a THREE-PART FORM CHECK ONLY: it is
       not cross-checked against the pinned SHA (195-REVIEW IN-02) — a
       cross-major SHA swap within one action's EXPECTED_SHAS set would pass
@@ -68,12 +72,26 @@ function scanUsesLines(text, file = '<fixture>') {
       else return; // inside a block scalar — not a YAML mapping
     }
     if (/^\s*#/.test(line)) return; // full-line comment
-    if (/\b(run|script):\s*[|>][-+]?\s*$/.test(line)) {
+    // 196 WR-03: block-scalar headers accept the full indicator set and an
+    // optional trailing comment (`|`, `>`, `|-`, `|+`, `|2-`, `|-2`, `|+2`,
+    // `| # shell`, `|2- # indented`, ...). An unrecognized header would leave
+    // blockIndent at -1 and misclassify shell `uses:` text as a mapping.
+    if (/\b(run|script):\s*[|>](?:[1-9][-+]?|[-+][1-9]?)?\s*(?:#.*)?$/.test(line)) {
       blockIndent = keyIndent;
       return;
     }
     const m = line.match(/^\s*(?:-\s+)?uses:\s*(.+?)\s*$/);
-    if (m) hits.push({ file, lineNo, raw: m[1] });
+    if (m) {
+      hits.push({ file, lineNo, raw: m[1] });
+      return;
+    }
+    // 196 WR-02: fail closed on the split shape — YAML allows the value on
+    // the following indented line. An empty raw ref makes pinViolations
+    // report `found @(none)`; the following-line scalar is never read.
+    if (/^\s*(?:-\s+)?uses:\s*$/.test(line)) {
+      hits.push({ file, lineNo, raw: '' });
+      return;
+    }
   });
   return hits;
 }
@@ -82,17 +100,22 @@ function scanUsesLines(text, file = '<fixture>') {
    `pinViolations()` and the allow-list counting loop, so the two can never
    disagree about what a valid pin looks like. WR-02: the comment marker is
    split (at the LAST `#`) before any quote stripping, and quotes are
-   stripped from the ref only; a fully-quoted value (comment inside the
-   quotes) drops its wrapping quotes first. A missing `@` does not slice at
-   -1 — the whole ref becomes the action with an empty sha. */
+   stripped from the ref only; the whole value is unwrapped ONLY when it is
+   a single quoted scalar (the first same-quote after position 0 is the
+   final character), so a quoted ref followed by a quoted comment is never
+   unwrapped across the comment. A missing `@` does not slice at -1 — the
+   whole ref becomes the action with an empty sha. */
 function parseUsesRef(raw) {
   let value = raw.trim();
-  const wrapped = value.match(/^(['"])(.*)\1$/s);
-  if (wrapped) value = wrapped[2].trim();
+  const isSingleQuotedScalar = v => {
+    const q = v[0];
+    return (q === `'` || q === `"`) && v.endsWith(q) && v.indexOf(q, 1) === v.length - 1;
+  };
+  if (isSingleQuotedScalar(value)) value = value.slice(1, -1).trim();
   const hash = value.lastIndexOf('#');
   const rawRef = (hash >= 0 ? value.slice(0, hash) : value).trim();
   const comment = hash >= 0 ? value.slice(hash + 1).trim() : '';
-  const ref = rawRef.replace(/^(['"])(.*)\1$/s, '$2').trim();
+  const ref = isSingleQuotedScalar(rawRef) ? rawRef.slice(1, -1).trim() : rawRef;
   const exempt = ref.startsWith('./') || ref.startsWith('docker://');
   const at = ref.lastIndexOf('@');
   const action = at > 0 ? ref.slice(0, at) : ref;
@@ -248,11 +271,7 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
   // following indented line; the scanner must fail closed (one hit with an
   // empty raw ref) so pinViolations classifies the mutable ref.
   const splitUses = `jobs:\n  steps:\n    - uses:\n        actions/checkout@v7`;
-  assert.equal(
-    scanUsesLines(splitUses, '<fixture>').length,
-    1,
-    '196 WR-02: a split multi-line uses scalar is reported (fail closed, exactly one hit)',
-  );
+  assert.equal(scanUsesLines(splitUses, '<fixture>').length, 1, '196 WR-02: a split multi-line uses scalar is reported (fail closed, exactly one hit)');
   assert.match(
     pinViolations(splitUses, '<fixture>').join(' '),
     /must use a 40-hex commit SHA/,
@@ -269,33 +288,17 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
     [],
     '196 WR-03: a run: | header with a trailing comment is recognized (shell uses text is not a violation)',
   );
-  assert.equal(
-    scanUsesLines(commentedHeader, '<fixture>').length,
-    0,
-    '196 WR-03: shell text inside a commented-header block scalar is not reported',
-  );
+  assert.equal(scanUsesLines(commentedHeader, '<fixture>').length, 0, '196 WR-03: shell text inside a commented-header block scalar is not reported');
   const indentedHeader = `steps:\n  - run: |2- # indented\n        uses: actions/checkout@v7`;
-  assert.deepEqual(
-    pinViolations(indentedHeader, '<fixture>'),
-    [],
-    '196 WR-03: a run: |2- header is recognized as a block scalar',
-  );
+  assert.deepEqual(pinViolations(indentedHeader, '<fixture>'), [], '196 WR-03: a run: |2- header is recognized as a block scalar');
   const plusHeader = `steps:\n  - run: |+2\n        uses: actions/checkout@v7`;
-  assert.deepEqual(
-    pinViolations(plusHeader, '<fixture>'),
-    [],
-    '196 WR-03: a run: |+2 header is recognized as a block scalar',
-  );
+  assert.deepEqual(pinViolations(plusHeader, '<fixture>'), [], '196 WR-03: a run: |+2 header is recognized as a block scalar');
 
   // 196 IN-01: a quoted ref followed by a QUOTED trailing comment — the
   // whole-value unwrap must not run across the comment.
   const quotedBoth = `steps:\n  - uses: 'actions/checkout@${sha}' # 'v7.0.1'`;
   const parsedBoth = parseUsesRef(`'actions/checkout@${sha}' # 'v7.0.1'`);
-  assert.equal(
-    parsedBoth.action,
-    'actions/checkout',
-    '196 IN-01: the action is parsed without crossing the quoted comment',
-  );
+  assert.equal(parsedBoth.action, 'actions/checkout', '196 IN-01: the action is parsed without crossing the quoted comment');
   assert.equal(parsedBoth.sha, sha, '196 IN-01: the sha is the 40-hex pin, not a quote-carrying fragment');
   assert.doesNotMatch(
     pinViolations(quotedBoth, '<fixture>').join(' '),

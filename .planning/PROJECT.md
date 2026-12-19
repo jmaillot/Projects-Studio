@@ -1101,6 +1101,7 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 - ✓ **SEC-09 (MED-07..08, LOW-05..08)** — Push + email hygiene: test-route send budget, device-cap tx, send deadline, uniform `/test` response, resolved-IP screening + numeric fail-closed deny-list, stale email claim lease — phase 188 — v3.30
 - ✓ **SEC-10 (MED-09, LOW-09)** — Upload retention + timer gate: bounded orphan-upload sweep + exact-`uploadTag` binary purge, below-admin timer project-perm tier — phase 189 — v3.30
 - ✓ **Campaign close** — 20-row disposition ledger 20/20 `fixed` (10 audit-medium + 10 audit-low), 15/15 review findings fixed across v3.30.1 + v3.30.2, zero confirmed findings open — phase 190 — v3.30
+- ✓ **NV1–NV8, CI-01, CI-02, CLOSE-01** — v3.31 Needs-Validation Verdicts (phases 191–196): all 8 leads terminal `fixed` with named red-first regression tests (live-PG NV1/NV6, proxy/client identity NV2/NV5, client/OIDC NV3/NV8, delivery/tooling NV4/NV7), 26 GitHub Actions pinned to 40-hex SHAs with the guard suite, close record 8-row ledger + integrated gate green + review disposition 0 open / 6 fixed — v3.31 (releases v3.31.0 + patches v3.31.1/v3.31.2)
 
 - ✓ FLK-05, FLK-07, D89-01, WAL-02, UPL-01, QLG-01, QLG-02 — v3.23: FLK-05 root-caused (done-poll races enqueue; tx-join fix) qualified at 67670df1 and requalified at 7a6eb2a4; FLK-07 evidence discipline held across all six phases (zero retry masking, D-06 attestation EMPTY); D89-01 terminal environment-class disposition (owner-deadline-applied, SC1 UNMET by design, sealed trigger); WAL-02 permanent bounded non-fix with standing watch ACTIVE; UPL-01 closed not-reproduced in 30 isolated attempts; QLG-01 eight-row ledger owner-reviewed; QLG-02 qualified at 7a6eb2a4 (A2 clean 3384/3351/0/33) — owner `confirm-close` receipted — Phases 154–159
 
@@ -1426,12 +1427,6 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Active
 
-- **v3.31 Needs-Validation Verdicts (current milestone):**
-  - [x] **NV1 + NV6** — fixed with live-PG red-first regression tests (Phase 191, `PG_LIVE=1 node --test test/pg-tx-semantics.test.mjs` 7/7)
-  - [x] **NV2 + NV5** — fixed red-first (Phase 192): compose `TRUST_PROXY` opt-in default + docs (`test/proxy-docs-pin.test.mjs`, `test/compose-config.test.mjs`); hop-aware `clientIp` + `TRUST_PROXY_HOPS` + 2FA per-account companion budgets (`test/proxy-client-identity.test.mjs` 15/15)
-  - [x] **NV3 + NV8** — fixed red-first (Phase 193): member-colour normalisation at read/write funnels + `av()` hex/escape guards (`test/nv3-member-color.test.mjs` 12/12); OIDC fail-closed boot refusal without `APP_URL` + docs pins (`test/nv8-oidc-redirect.test.mjs` 4/4)
-  - [x] **NV4 + NV7** — fixed red-first (Phase 194): qualification gate executed-tree identity binding + drift/index-flag guards (`test/nv4-gate-tree-binding.test.mjs` 18/18); serialized webhook delivery passes + atomic test-send route (`test/nv7-webhook-overlap.test.mjs` 9/9)
-  - [ ] **CI-SHA**: every GitHub Actions reference in `.github/workflows/` pinned to a full commit SHA (Phase 195)
 - **v3.14 Backlog Debt Clearance (superseded):**
   - [ ] **BK-01..03**: release bookkeeping — retroactive `3.13.0` CHANGELOG + `package.json` bump,
     `milestone.lock` cleaned.

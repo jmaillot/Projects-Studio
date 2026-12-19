@@ -25,7 +25,7 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 196 — Campaign Close
+**Current focus:** Milestone v3.31 Needs-Validation Verdicts complete — ready for `/gsd-complete-milestone v3.31`
 
 ## Current Position
 
@@ -114,6 +114,7 @@ Progress: [██████████] 100%
 - Publish observation: tag-triggered run `50509049721` concluded overall `failure` via the unrelated `e2e` job (4 failed in `e2e/time-timer-flows.spec.mjs` 172-02-02, 159 passed) while `docker-publish` = `success` (image `ghcr.io/jmaillot/projects-studio:3.31.0`, `:3.31`, `:latest`) — recorded verbatim in `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record; no re-tag on failure per AGENTS.md.
 - 196-05 review fixes: all five 196-REVIEW findings fixed red-first (WR-01 dynamic rel01Message/EXPECTED_VERSION, WR-02 fail-closed split-uses scanner, WR-03 full block-scalar header/comment support, IN-01 single-scalar parseUsesRef unwrap, IN-02 archive-repoint obligation) — `196-REVIEW-DISPOSITION.md` 0 open / 5 fixed.
 - v3.31.1 patch release: the v3.31.0 tag is immutable (AGENTS.md), so the 196-05 code-bearing fixes re-ship as patch release 3.31.1 — release identity red-first, one-way tag push approved at the blocking-human checkpoint, annotated tag `v3.31.1` by explicit candidate SHA `c2f78eebb11e575fceea274e814614f39656b541` (object `7af86b38`), push and publish observed.
+- v3.31.2 patch release (gap closure round 2): incremental 196-REVIEW raised WR-04 (pin-guard scanner vs valid YAML `uses`/`run`/`script` key spellings); plan 196-08 fixed it red-first (`9aa3d2ed`; flow-mapping limitation documented; disposition 0 open / 6 fixed), so the close surface re-shipped as patch release 3.31.2 — release identity candidate `62378ea664ce3f610258ab11857826cabf0abbd4`, integrated gate exit 0 at the candidate, annotated tag `v3.31.2` (object `f0805252`) after checkpoint approval, run 50546483169 `docker-publish` = `success`; v3.31.0 and v3.31.1 tags immutable.
 
 ### Decisions (Phase 195, 2026-12-19)
 
@@ -168,8 +169,8 @@ Progress: [██████████] 100%
 
 ## Session Continuity
 
-**Last session:** 2026-12-19T22:35:00.000Z
-**Stopped at:** Phase 196 complete — all phases complete
+**Last session:** 2026-12-19T22:46:00.000Z
+**Stopped at:** Phase 196 complete — milestone v3.31 Needs-Validation Verdicts 100% complete (6/6 phases, 26/26 plans), ready to archive via `/gsd-complete-milestone v3.31`
 **Resume file:** None
 
 - **Last action:** Plan 196-10 executed the v3.31.2 gap-closure release: `main` pushed and candidate `62378ea6` verified reachable, one-way tag push approved at the blocking-human checkpoint:decision, annotated tag `v3.31.2` created by explicit candidate SHA and pushed (object `f0805252`, local == remote), tag-triggered run 50546483169 observed (overall `failure` via e2e, `docker-publish` `success`, image `ghcr.io/jmaillot/projects-studio:3.31.2`), audit Release & Tag Facts (v3.31.2) + Publish Record (v3.31.2) filled, gap-closure bookkeeping applied across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP.

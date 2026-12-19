@@ -38,10 +38,10 @@ metrics:
 actuals:
   tokens: 4100 # chars/4 over the realized diff (all .planning-only)
   tasks: 3
-  commits: 3
+  commits: 5 # measured: git rev-list --count 1fe50055..HEAD after the final SUMMARY reconciliation commit (close d45478f5, SUMMARY dc4afdee, metric 10d0a8f3, reconcile c4bc87b0, this count fix)
 plan_head_before: 1fe50055b0f092dc824dab16a1777c0bf9c9f2f1
-plan_head_after: 10d0a8f3 (metric commit; plan span 1fe50055..10d0a8f3, measured git rev-list --count = 3)
-commits: 3
+plan_head_after: final 196-10 commit on origin/main (git rev-list --count 1fe50055..HEAD = 5)
+commits: 5
 coverage:
   - deliverable: main pushed with the gated 3.31.2 candidate reachable on origin, no tag created (Task 1)
     verification: [{ kind: command, ref: "git push origin main 19b274e3..1fe50055; merge-base --is-ancestor CAND origin/main; ls-remote main == origin/main; no v3.31.2 locally/origin; v3.31.0/v3.31.1 objects+targets unchanged; post-candidate diff .planning-only", status: pass }]

@@ -49,6 +49,18 @@ const EXPECTED_SHAS = new Map([
   ['docker/build-push-action', new Set(['10e90e3645eae34f1e60eeb005ba3a3d33f178e8'])],
 ]);
 
+/* 196 WR-04: valid YAML spellings of the `uses` key — optional whitespace
+   before the mapping-value indicator and optional single/double-quoted keys.
+   BLOCK_HEADER anchors on `(?:^|\s)` rather than `\b`: `\b` before a quoted
+   key preceded by whitespace fails to match `  - "run": |` (the boundary
+   sits before `"` but the key itself never starts the match), while the
+   `(?:^|\s)` form covers bare, spaced and quoted headers alike. Flow-style
+   `{ uses: ... }` mappings are NOT scanned — a documented not-enforced
+   limitation (see the suite header). */
+const USES_LINE = /^\s*(?:-\s+)?(?:"uses"|'uses'|uses)\s*:\s*(.+?)\s*$/;
+const USES_SPLIT = /^\s*(?:-\s+)?(?:"uses"|'uses'|uses)\s*:\s*$/;
+const BLOCK_HEADER = /(?:^|\s)(?:"run"|'run'|run|"script"|'script'|script)\s*:\s*[|>](?:[1-9][-+]?|[-+][1-9]?)?\s*(?:#.*)?$/;
+
 /* Pure scanner: collect `{ file, lineNo, raw }` for every `uses:` mapping
    line. Tracks YAML block-scalar indentation for `run: |` / `run: >`
    headers (state is local per call); skips full-line comments and lines
@@ -76,11 +88,11 @@ function scanUsesLines(text, file = '<fixture>') {
     // optional trailing comment (`|`, `>`, `|-`, `|+`, `|2-`, `|-2`, `|+2`,
     // `| # shell`, `|2- # indented`, ...). An unrecognized header would leave
     // blockIndent at -1 and misclassify shell `uses:` text as a mapping.
-    if (/\b(run|script):\s*[|>](?:[1-9][-+]?|[-+][1-9]?)?\s*(?:#.*)?$/.test(line)) {
+    if (BLOCK_HEADER.test(line)) {
       blockIndent = keyIndent;
       return;
     }
-    const m = line.match(/^\s*(?:-\s+)?uses:\s*(.+?)\s*$/);
+    const m = line.match(USES_LINE);
     if (m) {
       hits.push({ file, lineNo, raw: m[1] });
       return;
@@ -88,7 +100,7 @@ function scanUsesLines(text, file = '<fixture>') {
     // 196 WR-02: fail closed on the split shape — YAML allows the value on
     // the following indented line. An empty raw ref makes pinViolations
     // report `found @(none)`; the following-line scalar is never read.
-    if (/^\s*(?:-\s+)?uses:\s*$/.test(line)) {
+    if (USES_SPLIT.test(line)) {
       hits.push({ file, lineNo, raw: '' });
       return;
     }
@@ -332,18 +344,10 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
     '196 WR-04: a mutable ref behind a single-quoted uses key is flagged',
   );
   const spacedHeader = `steps:\n  - run : |\n      uses: actions/checkout@v7`;
-  assert.deepEqual(
-    pinViolations(spacedHeader, '<fixture>'),
-    [],
-    '196 WR-04: a spaced run: | header is recognized (shell uses text is not a violation)',
-  );
+  assert.deepEqual(pinViolations(spacedHeader, '<fixture>'), [], '196 WR-04: a spaced run: | header is recognized (shell uses text is not a violation)');
   assert.equal(scanUsesLines(spacedHeader, '<fixture>').length, 0, '196 WR-04: shell text inside a spaced-header block scalar is not reported');
   const quotedHeader = `steps:\n  - "run": |\n      uses: actions/checkout@v7`;
-  assert.deepEqual(
-    pinViolations(quotedHeader, '<fixture>'),
-    [],
-    '196 WR-04: a quoted run: | header is recognized as a block scalar',
-  );
+  assert.deepEqual(pinViolations(quotedHeader, '<fixture>'), [], '196 WR-04: a quoted run: | header is recognized as a block scalar');
   assert.equal(scanUsesLines(quotedHeader, '<fixture>').length, 0, '196 WR-04: shell text inside a quoted-header block scalar is not reported');
 
   // IN-02: the comment regex is three-part — a bare `# vN` comment is rejected.

@@ -37,10 +37,10 @@ metrics:
 actuals:
   tokens: 3400
   tasks: 2
-  commits: 2
+  commits: 4
 plan_head_before: 1bfd0e3bc303fb02d6c4c16d98290f955d403479
-plan_head_after: 72d45061d2505e5ae01aa63598198761a89ecdfa
-commits: 2
+plan_head_after: 5c9629032e2e4241211f05b9dff12f2784cdefe3
+commits: 4
 coverage:
   - deliverable: Release identity 3.31.1 across package.json, lockfile root + packages[""], EXPECTED_VERSION, CHANGELOG first heading
     verification: [{ kind: tests, ref: "test/release-identity.test.mjs#release identity: package.json, package-lock (root + packages[]) and CHANGELOG first heading agree", status: pass }]
@@ -141,4 +141,4 @@ GOAL: phase 196 campaign close — SC4 review-disposition gap closed by 196-05 r
 
 - package.json / package-lock.json / test/release-identity.test.mjs / CHANGELOG.md modified — FOUND in commit `c2f78eebb11e575fceea274e814614f39656b541` (`git log -1 --format=%H`).
 - `.planning/v3.31-MILESTONE-AUDIT.md` Gap Closure v3.31.1 section — FOUND in commit `72d45061d2505e5ae01aa63598198761a89ecdfa`.
-- Commits `c2f78eeb`, `72d45061` — FOUND in git log; 2 commits measured `1bfd0e3b..72d45061`.
+- Commits `c2f78eeb`, `72d45061` — FOUND in git log; 4 commits measured `1bfd0e3b..5c962903` (2 task commits + SUMMARY commit `3eeb0b84` + metadata commit `5c962903`).

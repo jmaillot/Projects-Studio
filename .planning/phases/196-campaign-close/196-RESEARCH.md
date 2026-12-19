@@ -430,32 +430,37 @@ For WR-03, gate the per-file `hits.length > 0` assertion on `WORKFLOW_FILES.incl
 | A4 | Tag target = the candidate commit directly (v3.30.1/v3.30.2 precedent), no separate `.planning`-only seal commit needed before the tag | Architecture Patterns Pattern 4 | If a seal commit is preferred, tag that commit by explicit SHA; either is compliant |
 | A5 | The 3 pre-existing CHANGELOG link edits and the new `## [3.31.0]` entry belong in the release-identity commit (same commit as the version bump), so the REL test goes RED→GREEN in one step | Pitfall 2 / Code Examples | If split, keep the REL link test green at every commit boundary (link fix may land first) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Where should the v3.31 close record live, and should it be archived later?**
    - What we know: older audits sit at `.planning/vX.Y-MILESTONE-AUDIT.md`; v3.30's audit was moved to `.planning/milestones/v3.30-MILESTONE-AUDIT.md` by archive commit `b6cfeef4`; `v3.28-CLOSURE-RECORD.md` sits at `.planning/` root.
    - What's unclear: whether a separate archive step (`docs: archive v3.31…`) is planned after close (not part of Phase 196 SCs).
    - Recommendation: create `.planning/v3.31-MILESTONE-AUDIT.md` now; link from `CHANGELOG.md` `## [3.31.0]` as `[Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md)`. Archiving, if desired, is a later `.planning`-only commit that must also update the CHANGELOG link.
+   - **RESOLVED:** Adopted as recommended (assumption A1). Plan 196-01 creates `.planning/v3.31-MILESTONE-AUDIT.md` at the root `.planning/` path (never `.planning/milestones/`); plan 196-03 links it from the `## [3.31.0]` CHANGELOG entry. No in-phase archive step.
 
 2. **195 review findings — fix all six or disposition some as deferred/skipped?**
    - What we know: WR-01/02/03 are guard-scanner bugs with ready-made fixes in `195-REVIEW.md`; WR-04 is a real hardening (`d89-proof.yml:58-60`); IN-01/IN-02 are info-level (refactor / optional hardening).
    - What's unclear: whether the planner wants to spend the close phase on code changes (WR-01..03 + WR-04) vs deferring with rationale.
    - Recommendation: fix WR-01, WR-02, WR-03 red-first in `test/ci-action-pinning.test.mjs`, fix WR-04 in `d89-proof.yml` via `env`, extract the `parseUsesRef` helper (IN-01), and either tighten the comment/SHA binding (IN-02) or document in the test header that the comment is not cross-checked — then flip `195-REVIEW-DISPOSITION.md` rows to `fixed` with source cells (0 open). Remember Pitfall 7's line-number note if WR-04 shifts lines.
+   - **RESOLVED:** Adopted all six as fixed red-first (assumption A2). Plan 196-02 Task 1 fixes WR-01/02/03 + IN-01/IN-02 in `test/ci-action-pinning.test.mjs`, Task 2 fixes WR-04 in `d89-proof.yml` (with closure row-22 line re-measure), Task 3 flips `195-REVIEW-DISPOSITION.md` to `open: 0`.
 
 3. **Residual ledger scope — where do 192/193/194 deferred rows get closed, and do any get fixed in 196?**
    - What we know: 192 (`WR-02`, `WR-03`, `IN-03`), 193 (`WR-01`, `IN-01`, `IN-02`), 194 (`WR-01`, `IN-01`, `IN-02`) deferred/skipped; plus `191-02` observation (`mcp.js` `writeDoc` / `server.js` `updateDoc` cross-writer predicate) and `193-04` `pageMembers()` observation; `194` WR-01 (`lane-runner.mjs` archive guard scoped to `ARCHIVE_ROOT`/`v3.24-phases`) explicitly says "follow-up for Phase 196 ledger".
    - What's unclear: which (if any) are cheap enough to fix in 196 vs documented rationale only.
    - Recommendation: create a `Residual / Follow-up Ledger` table in the audit listing each row with a disposition (`deferred` with rationale + future owner, `skipped` with rationale, or `fixed` with commit/test if taken). Do not leave any row `open`. Note that fixing `lane-runner.mjs` guard scope touches qualified tooling and needs red-first test cells if taken.
+   - **RESOLVED:** Adopted as recommended. Plan 196-01 Task 3 writes the `## Residual / Follow-up Ledger` in `.planning/v3.31-MILESTONE-AUDIT.md` with ≥13 rows, every row terminal (`deferred` or `skipped` with rationale/owner, zero `open`); only the pre-existing CHANGELOG-link failure is recorded as fixed-by-196-02. No other residual is fixed in 196.
 
 4. **Does the close need a re-sweep of semgrep or knip?**
    - What we know: SC3 only asks that "the 26 semgrep accepted-risk rows are recorded closed" — done in `195-SEMGREP-CLOSURE.md` (`90fda02d`); SC4 asks for the four gate commands only. A semgrep binary exists on PATH (`/home/jmaillot/.local/bin/semgrep`).
    - What's unclear: whether the user wants a fresh `npx semgrep --config auto` re-sweep recorded alongside the v3.31 close (v3.30 had a re-sweep; v3.31's campaign was needs-validation leads, not a semgrep campaign).
    - Recommendation: not required by SCs; if run, record as evidence only, and do not modify `.planning/milestones/` triage files.
+   - **RESOLVED:** Adopted as recommended — no fresh semgrep/knip re-sweep in Phase 196. Plan 196-01 Task 1 records the CI Pinning & Semgrep Closure section as a pointer to `195-SEMGREP-CLOSURE.md` (26 rows closed, scan_sha 91054854ac4d70637ad833cc83a4b37f29edd2d5); no new scan is run.
 
 5. **Which test output claims count as "0 fail" given skipped tests?**
    - What we know: `npm test` output at Phase 195: 3921 tests / 3879 pass / 1 pre-existing failure / 41 skipped; live-PG tests in `test/pg-tx-semantics.test.mjs` are opt-in (`PG_LIVE=1`, guarded via `maybe(...)` → skipped without live PG).
    - What's unclear: whether SC4's "0 fail" tolerates the skipped count (yes — "0 fail" = fail count 0; skipped is not fail) and whether the planner should re-run the live-PG suite as extra evidence.
    - Recommendation: record exact counts verbatim (tests/pass/fail/skipped) at the candidate; optionally cite the Phase 191 live-PG UAT (5/5 passed, 7/7 live suite) in the ledger as extra NV1/NV6 evidence.
+   - **RESOLVED:** Adopted as recommended — "0 fail" tolerates skipped tests. Plan 196-01 cites the Phase 191 live-PG UAT (5/5 passed) in the NV1/NV6 ledger rows; plan 196-03 Task 2 records the exact tests/pass/fail/cancelled/skipped/todo counts verbatim at the candidate with the gate asserting fail 0 only.
 
 ## Environment Availability
 

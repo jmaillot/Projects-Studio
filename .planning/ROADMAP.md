@@ -200,7 +200,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
 | 195. CI Supply-Chain Pinning | 1/1 | Complete    | 2026-12-19 |
-| 196. Campaign Close | 10/10 | Complete | 2026-12-19 |
+| 196. Campaign Close | 10/10 | Complete    | 2026-12-19 |
 
 ## Backlog
 

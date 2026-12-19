@@ -348,6 +348,33 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
     /must use a 40-hex commit SHA/,
     '196 WR-04: a mutable ref behind a single-quoted uses key is flagged',
   );
+  // 196 WR-04 (plan-checker advisory): the fail-closed split shape also uses
+  // the hardened key spellings — a quoted or spaced `uses:` with its value on
+  // the following line is reported with an empty raw ref (never read from the
+  // next line), so the widened USES_SPLIT is falsifiable through the fixtures.
+  const doubleQuotedSplitUses = `steps:\n  - "uses":\n      actions/checkout@v7`;
+  assert.equal(
+    scanUsesLines(doubleQuotedSplitUses, '<fixture>').length,
+    1,
+    '196 WR-04: a split double-quoted uses key fails closed (one hit with an empty raw ref)',
+  );
+  assert.match(
+    pinViolations(doubleQuotedSplitUses, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    '196 WR-04: a mutable multi-line value behind a double-quoted uses key is flagged',
+  );
+  const singleQuotedSplitUses = `steps:\n  - 'uses':\n      actions/checkout@v7`;
+  assert.equal(
+    scanUsesLines(singleQuotedSplitUses, '<fixture>').length,
+    1,
+    '196 WR-04: a split single-quoted uses key fails closed (one hit with an empty raw ref)',
+  );
+  const spacedSplitUses = `steps:\n  - uses :\n      actions/checkout@v7`;
+  assert.equal(
+    scanUsesLines(spacedSplitUses, '<fixture>').length,
+    1,
+    '196 WR-04: a split uses key with whitespace before the colon fails closed (one hit with an empty raw ref)',
+  );
   const spacedHeader = `steps:\n  - run : |\n      uses: actions/checkout@v7`;
   assert.deepEqual(pinViolations(spacedHeader, '<fixture>'), [], '196 WR-04: a spaced run: | header is recognized (shell uses text is not a violation)');
   assert.equal(scanUsesLines(spacedHeader, '<fixture>').length, 0, '196 WR-04: shell text inside a spaced-header block scalar is not reported');

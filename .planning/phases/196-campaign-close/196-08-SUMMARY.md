@@ -139,8 +139,12 @@ None.
 
 None — no placeholder/TODO/stub patterns introduced; the scanner change is fully wired with test cells, and the flow-mapping out-of-scope edge is a documented limitation (suite header + audit residual row), not a stub.
 
+## Post-plan advisory follow-up (orchestrator)
+
+Plan-checker advisory 1 (196-08 Task 1): no fixture exercised the widened `USES_SPLIT` with a hardened key spelling (the existing split fixture used bare `uses:` and passed pre-fix). Added split-form fixtures in `test/ci-action-pinning.test.mjs` — `- "uses":`, `- 'uses':`, `- uses :` with the value on the next line — asserting one hit with an empty raw ref and a `must use a 40-hex commit SHA` violation. RED observed against the pre-fix `USES_SPLIT` shape (`196 WR-04: a split double-quoted uses key fails closed` — 4 tests / 3 pass / 1 fail), GREEN 4/4 after restoring the widened regex; eslint + prettier clean. Committed with this note (`test(196-08): add split-form red-first fixtures for hardened uses-key spellings`).
+
 ## Self-Check: PASSED
 
 - Files on disk: `test/ci-action-pinning.test.mjs` (WR-04 cells + USES_LINE/USES_SPLIT/BLOCK_HEADER + flow-style caveat) ✓, `.planning/v3.31-MILESTONE-AUDIT.md` (WR-04 follow-up row) ✓, `196-REVIEW-DISPOSITION.md` (open: 0 / total: 6) ✓.
-- Commits resolve: `18517b3c`, `9aa3d2ed`, `c1926959` ✓ (3 commits from plan base `d1ec330d`).
+- Commits resolve: `18517b3c`, `9aa3d2ed`, `c1926959` ✓ (3 commits from plan base `d1ec330d`) + orchestrator follow-up fixture commit.
 - Guard suite: 4 tests / 4 pass / 0 fail ✓; eslint + prettier clean ✓.

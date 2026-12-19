@@ -306,6 +306,46 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
     '196 IN-01: no bogus 40-hex violation is reported for a quoted ref + quoted comment',
   );
 
+  // 196 WR-04: valid YAML spellings of the `uses` key — whitespace before
+  // the mapping-value indicator and quoted keys must still be reported, and
+  // spaced/quoted `run` block-scalar headers must still be recognized (shell
+  // `uses:` text inside them is not a mapping).
+  const spacedUses = `steps:\n  - uses : actions/checkout@v7`;
+  assert.equal(scanUsesLines(spacedUses, '<fixture>').length, 1, '196 WR-04: a uses key with whitespace before the colon is reported');
+  assert.match(
+    pinViolations(spacedUses, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    '196 WR-04: a mutable ref behind a spaced uses key is flagged',
+  );
+  const doubleQuotedUses = `steps:\n  - "uses": actions/checkout@v7`;
+  assert.equal(scanUsesLines(doubleQuotedUses, '<fixture>').length, 1, '196 WR-04: a double-quoted uses key is reported');
+  assert.match(
+    pinViolations(doubleQuotedUses, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    '196 WR-04: a mutable ref behind a double-quoted uses key is flagged',
+  );
+  const singleQuotedUses = `steps:\n  - 'uses': actions/checkout@v7`;
+  assert.equal(scanUsesLines(singleQuotedUses, '<fixture>').length, 1, '196 WR-04: a single-quoted uses key is reported');
+  assert.match(
+    pinViolations(singleQuotedUses, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    '196 WR-04: a mutable ref behind a single-quoted uses key is flagged',
+  );
+  const spacedHeader = `steps:\n  - run : |\n      uses: actions/checkout@v7`;
+  assert.deepEqual(
+    pinViolations(spacedHeader, '<fixture>'),
+    [],
+    '196 WR-04: a spaced run: | header is recognized (shell uses text is not a violation)',
+  );
+  assert.equal(scanUsesLines(spacedHeader, '<fixture>').length, 0, '196 WR-04: shell text inside a spaced-header block scalar is not reported');
+  const quotedHeader = `steps:\n  - "run": |\n      uses: actions/checkout@v7`;
+  assert.deepEqual(
+    pinViolations(quotedHeader, '<fixture>'),
+    [],
+    '196 WR-04: a quoted run: | header is recognized as a block scalar',
+  );
+  assert.equal(scanUsesLines(quotedHeader, '<fixture>').length, 0, '196 WR-04: shell text inside a quoted-header block scalar is not reported');
+
   // IN-02: the comment regex is three-part — a bare `# vN` comment is rejected.
   assert.match(
     one(`actions/checkout@${sha} # v7`).join(' '),

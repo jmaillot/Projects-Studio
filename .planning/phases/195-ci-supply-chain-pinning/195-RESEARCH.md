@@ -379,27 +379,31 @@ Verbatim sources: `.github/workflows/ci.yml:6` — `    tags: ['v*']`; `.github/
 
 **If this table is empty:** Not empty — six design/sequencing assumptions above need planner (and where noted, user) attention.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **SC4 "`npm test` exits 0" vs. pre-existing `release-identity` failure.**
    - What we know: `npm test` at HEAD fails exactly one test (`test/release-identity.test.mjs` CHANGELOG-link, 3 links), documented out-of-scope at `STATE.md:122` and `phase 191 deferred-items.md:4`.
    - What's unclear: whether Phase 195 should (a) record the carve-out and leave the suite red on that one cell, or (b) widen scope to fix the 3 CHANGELOG links so `npm test` truly exits 0.
    - Recommendation: (a) record the carve-out (Phase 194's precedent: `1 pre-existing unrelated test/release-identity.test.mjs failure` in `STATE.md:132`), escalate to the user/orchestrator; do not silently edit `CHANGELOG.md`. If the user prefers (b), handle it as a separate explicitly-approved task.
+   - **RESOLVED (2026-12-19):** (a) — record the carve-out; do not edit `CHANGELOG.md` or fix the pre-existing `test/release-identity.test.mjs` failure (out-of-scope, no opportunistic fixes); verify with focused suites + lint + format:check and note the carve-out in verification expectations.
 
 2. **Release tag timing vs. AGENTS.md.**
    - What we know: AGENTS.md lines 3–13 require a release tag for code-bearing pushes to `main`; Phase 195 is code-bearing (workflows + test); ROADMAP puts "release sequence completed" in Phase 196.
    - What's unclear: per-phase sessions vs. milestone-level tagging cadence.
    - Recommendation: defer tagging and version bump to Phase 196 (the campaign close owns the release sequence and the 8-row ledger); record this explicitly so it is not an oversight.
+   - **RESOLVED (2026-12-19):** defer — no `package.json` version bump and no git tag in Phase 195; the tag/version obligation is carried forward to Phase 196 and recorded explicitly in the plan (context Q2, prohibition, Task 2 action, verification, output) and phase summary.
 
 3. **Closure annotation artifact placement.**
    - What we know: the archived triage lives at `.planning/milestones/v3.30-phases/190-campaign-close/evidence/semgrep-triage.md` (tracked, not ignored); STATE.md:181 mandates annotate-not-rewrite.
    - What's unclear: whether "annotated" implies a companion inside the archive evidence directory or merely an additive record elsewhere.
    - Recommendation: `.planning/phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md` (keeps the archive untouched; mirrors `177-D89-01-CLOSURE.md` record style).
+   - **RESOLVED (2026-12-19):** additive phase-dir companion `.planning/phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md`; nothing under `.planning/milestones/` is written; archived triage verified byte-identical against explicit baseline `02eefc28c733bcdd7aa48264eca7049666f77c2e`.
 
 4. **Whether the guard test should hard-pin the exact expected SHA map.**
    - What we know: guard requirement is "no mutable `uses: owner/action@vN`"; provenance is strongest if the exact SHAs are also asserted.
    - What's unclear: whether the planner wants the allowed-SHA map in the guard or only shape validation (future legitimate re-pins would require updating the map either way, since the closure doc cites SHAs).
    - Recommendation: include the map — it makes a malicious/wrong pin fail, and the update workflow is trivial (re-pin + map + closure table together).
+   - **RESOLVED (2026-12-19):** include the exact 10-entry `EXPECTED_SHAS` allow-list map (8 actions, 10 SHAs from the Pinned SHA Map) in the guard test.
 
 ## Environment Availability
 

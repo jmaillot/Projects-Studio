@@ -5,6 +5,14 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.2] — 2026-12-19 — phase 196 gap closure (196-REVIEW WR-04): pin-guard scanner recognizes YAML uses-key spellings; v3.31 close surface re-released
+
+- Review closure (plan 196-08): 196-REVIEW WR-04 fixed red-first — the CI action pinning guard scanner now recognizes valid YAML spellings of the \`uses\` key (optional whitespace before the colon, single-/double-quoted keys) and of the block-scalar header (\`run : |\`, \`"run": |\` with quoted key and indicator/comment support), so a \`uses : ...\` or \`"uses": ...\` mutable ref is reported instead of bypassing the guard; 196-REVIEW-DISPOSITION.md 0 open / 6 fixed.
+- Limitations & release: flow-style \`{ uses: ... }\` mappings remain out of scope and are documented as a not-enforced limitation in the suite header and milestone audit residual ledger; patch release 3.31.2 per AGENTS.md — the v3.31.0 and v3.31.1 tags remain immutable and untouched.
+- Release — version 3.31.2 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; integrated gate facts and publish record in the milestone audit.
+
+Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+
 ## [3.31.1] — 2026-12-19 — phase 196 gap closure (v3.31 close review follow-up): 196-REVIEW WR-01..03, IN-01, IN-02 fixed; v3.31.0 close surface re-released
 
 - Review closure (plan 196-05): WR-01 REL-01 assertion message derives from EXPECTED_VERSION (history moved to comment); WR-02 pin guard fails closed on a multi-line uses scalar; WR-03 block-scalar header regex accepts trailing comments/indent indicators; IN-01 parseUsesRef only unwraps a whole quoted scalar; IN-02 archive-repoint obligation recorded in the milestone audit residual ledger; 196-REVIEW-DISPOSITION.md 0 open / 5 fixed.

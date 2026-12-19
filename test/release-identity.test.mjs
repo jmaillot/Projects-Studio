@@ -92,10 +92,14 @@ test('REL-01: the manifest assertion message derives from the version under test
    40-hex SHAs, 195 review findings fixed, integrated gate green at the
    measured candidate; v3.31.1 carries the 196-REVIEW gap-closure fixes
    (WR-01..WR-03, IN-01, IN-02 fixed by plan 196-05; the v3.31.0 tag is
-   immutable, so code-bearing fixes ship as a follow-up patch release).
+   immutable, so code-bearing fixes ship as a follow-up patch release);
+   v3.31.2 carries the incremental 196-REVIEW WR-04 fix by plan 196-08 —
+   the pin-guard scanner recognizes whitespace-before-colon and quoted
+   uses/run/script keys (flow-mapping limitation documented, not
+   enforced); the v3.31.0 and v3.31.1 tags are immutable.
    --------------------------------------------------------------------- */
 
-const EXPECTED_VERSION = '3.31.1';
+const EXPECTED_VERSION = '3.31.2';
 
 function rel01Message(expected) {
   return `package.json version must be ${expected} (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session`;

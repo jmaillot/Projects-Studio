@@ -3,9 +3,9 @@ phase: "195"
 slug: "ci-supply-chain-pinning"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-19"
 ---
 
@@ -40,9 +40,9 @@ created: "2026-12-19"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 195-01-T1 | 195-01 | 1 | CI-01, CI-02 | T-195-01 | Guard test enumerates `.github/workflows/*.yml` and rejects every mutable `uses: owner/action@vN` reference; red-first against pre-fix tree | unit | `node --test test/ci-action-pinning.test.mjs` | ❌ W0 | ⬜ pending |
-| 195-01-T2 | 195-01 | 1 | CI-01 | T-195-01 | All 26 workflow `uses:` lines pinned in place to 40-hex commit SHAs with `# vX.Y.Z` comments; expected-SHA map matches; workflows Prettier/YAML valid | unit + format | `node --test test/ci-action-pinning.test.mjs && npm run format:check` | ❌ W0 | ⬜ pending |
-| 195-01-T3 | 195-01 | 1 | CI-02 | T-195-03 | `195-SEMGREP-CLOSURE.md` records rows 1–26 closed with pinned-SHA evidence; archived v3.30 triage untouched; `v*` tag trigger and `docker-publish` gate unchanged | structural + doc | `git diff --exit-code -- .planning/milestones/v3.30-phases/190-campaign-close/evidence/semgrep-triage.md && node --test test/ci-action-pinning.test.mjs && npm run lint && npm run format:check` | ❌ W0 | ⬜ pending |
+| 195-01-T1 | 195-01 | 1 | CI-01, CI-02 | T-195-01 | Guard test enumerates `.github/workflows/*.yml` and rejects every mutable `uses: owner/action@vN` reference; red-first against pre-fix tree | unit | `node --test test/ci-action-pinning.test.mjs` | ✅ | ✅ green |
+| 195-01-T2 | 195-01 | 1 | CI-01 | T-195-01 | All 26 workflow `uses:` lines pinned in place to 40-hex commit SHAs with `# vX.Y.Z` comments; expected-SHA map matches; workflows Prettier/YAML valid | unit + format | `node --test test/ci-action-pinning.test.mjs && npm run format:check` | ✅ | ✅ green |
+| 195-01-T3 | 195-01 | 1 | CI-02 | T-195-03 | `195-SEMGREP-CLOSURE.md` records rows 1–26 closed with pinned-SHA evidence; archived v3.30 triage untouched; `v*` tag trigger and `docker-publish` gate unchanged | structural + doc | `git diff --exit-code -- .planning/milestones/v3.30-phases/190-campaign-close/evidence/semgrep-triage.md && node --test test/ci-action-pinning.test.mjs && npm run lint && npm run format:check` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -50,9 +50,9 @@ created: "2026-12-19"
 
 ## Wave 0 Requirements
 
-- [ ] `test/ci-action-pinning.test.mjs` — covers CI-01 (40-hex SHA + version comment + expected-SHA allowlist), CI-02 (mutable-reference rejection; red-first), and SC4 (`v*` trigger / `docker-publish` gate unchanged).
-- [ ] `.planning/phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md` — additive closure companion for semgrep accepted-risk rows 1–26 (documentation artifact; archived triage never rewritten).
-- [ ] No framework install needed — `node:test` is built in; zero new dependencies.
+- [x] `test/ci-action-pinning.test.mjs` — covers CI-01 (40-hex SHA + version comment + expected-SHA allowlist), CI-02 (mutable-reference rejection; red-first), and SC4 (`v*` trigger / `docker-publish` gate unchanged).
+- [x] `.planning/phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md` — additive closure companion for semgrep accepted-risk rows 1–26 (documentation artifact; archived triage never rewritten).
+- [x] No framework install needed — `node:test` is built in; zero new dependencies.
 
 ---
 
@@ -67,11 +67,18 @@ created: "2026-12-19"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 180s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 180s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-19
+
+## Validation Audit 2026-12-19
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 2 manual-only |

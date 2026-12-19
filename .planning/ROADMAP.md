@@ -57,6 +57,9 @@
   - [x] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
   - [x] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
   - [x] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
+  - [ ] 196-05-PLAN.md — Gap closure: fix 196 review findings WR-01..WR-03/IN-01/IN-02 red-first, close disposition ledger to 0 open
+  - [ ] 196-06-PLAN.md — Gap closure: red-first release-identity bump to 3.31.1, integrated gate at the candidate, record gate facts
+  - [ ] 196-07-PLAN.md — Gap closure: one-way checkpoint, annotated v3.31.1 tag by explicit SHA, publish observation, closure bookkeeping
 
 ## Phase Details
 
@@ -148,7 +151,7 @@
   4. Integrated gate at the release candidate: `npm test` (0 fail), `npm run lint`, `npm run format:check`, and `npm run build` all exit 0; code-review findings on the milestone diff are dispositioned (0 open) or documented with rationale.
   5. Release sequence executed per the repo tagging rule: `package.json` version synced (minor bump from v3.30.2), CHANGELOG updated, annotated tag created by explicit commit SHA and pushed, `docker-publish` confirmed success, and REQUIREMENTS/STATE/PROJECT/MILESTONES closed.
 
-**Plans**: 4/4 plans complete (196-01..196-04)
+**Plans**: 4/7 plans complete (196-01..196-04; gap closure 196-05..196-07 planned)
 **Release**: v3.31.0 — annotated tag by explicit candidate SHA `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611` (object `48a70f945a5b5218bc7986a7755af1a41e9088bf`), pushed 2026-12-19; tag-triggered run `50509049721` observed with `docker-publish` = `success` (overall `failure` via the unrelated e2e job) — `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record
 **Wave 1**
 - [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
@@ -162,6 +165,15 @@
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
 
+**Wave 5** *(blocked on Wave 4 completion — gap closure)*
+- [ ] 196-05-PLAN.md — Fix 196 review findings WR-01..WR-03/IN-01/IN-02 red-first and close the disposition ledger to 0 open
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 196-06-PLAN.md — Red-first release-identity bump to 3.31.1, chained integrated gate at the candidate, record gate facts
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 196-07-PLAN.md — One-way checkpoint, annotated v3.31.1 tag by explicit SHA, publish observation, closure bookkeeping
+
 ## Progress
 
 **Execution Order:**
@@ -174,7 +186,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
 | 195. CI Supply-Chain Pinning | 1/1 | Complete    | 2026-12-19 |
-| 196. Campaign Close | 4/4 | Complete | 2026-12-19 |
+| 196. Campaign Close | 4/7 | Gap closure planned (196-05..196-07) | 2026-12-19 |
 
 ## Backlog
 

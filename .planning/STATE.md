@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v3.31
-milestone_name: Needs-Validation Verdicts
 current_phase: 196
 current_phase_name: Campaign Close
-status: complete
-stopped_at: v3.31 shipped — phase 196 complete, milestone closed (tag v3.31.0, docker-publish success)
-last_updated: "2026-12-19T16:35:00.000Z"
+status: executing
+stopped_at: Completed 196-05-PLAN.md
+last_updated: "2026-12-19T18:36:15.047Z"
 last_activity: 2026-12-19
 last_activity_desc: v3.31.0 release executed and milestone closed (plan 196-04)
-state_head: 07c4569c6596b75fdc9ec1b68ec74a49bd4b5611
+state_head: 61293291ab04444565bd5b7245db1c4c91c1489c
 progress:
   total_phases: 6
   completed_phases: 6
-  total_plans: 20
-  completed_plans: 20
+  total_plans: 23
+  completed_plans: 21
+milestone_name: Needs-Validation Verdicts
 ---
 
 # STATE.md
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 ## Current Position
 
 Phase: 196 (Campaign Close) — EXECUTING
-Plan: 4 of 4
+Plan: 2 of 7
 Status: Ready to execute
 Last activity: 2026-12-19 — Phase 196 execution started
 
@@ -146,8 +146,8 @@ Progress: [████████░░] 83%
 
 ## Session Continuity
 
-**Last session:** 2026-12-19T16:35:00.000Z
-**Stopped at:** v3.31 shipped — phase 196 complete, milestone closed
+**Last session:** 2026-12-19T18:36:14.954Z
+**Stopped at:** Completed 196-05-PLAN.md
 **Resume file:** None
 
 - **Last action:** Plan 196-04 executed the release: `main` pushed and candidate verified reachable, one-way tag push approved at the checkpoint:decision, annotated tag `v3.31.0` created by explicit candidate SHA and pushed, tag-triggered run 50509049721 observed (overall `failure` via e2e, `docker-publish` `success`), audit Release & Tag Facts + Publish Record filled, closure bookkeeping applied across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP.
@@ -199,6 +199,7 @@ Progress: [████████░░] 83%
 | Phase 196 P01 | ~15 min | 3 tasks | 1 files |
 | Phase 196 P02 | ~5 min | 3 tasks | 5 files |
 | Phase 196 P03 | 14 min | 2 tasks | 5 files |
+| Phase 196 P05 | 4 min | 3 tasks | 4 files |
 
 ## Decisions
 
@@ -288,6 +289,7 @@ Progress: [████████░░] 83%
 - [Phase 196]: 196-02: all six 195 review findings fixed red-first (WR-01..WR-04, IN-01, IN-02) — guard scanner hardened via keyIndent block tracking + termination-before-comment, comment-split-before-quote-strip parseUsesRef(raw) shared helper, non-empty assertion scoped to WORKFLOW_FILES, 3-part comment regex with documented not-cross-checked limitation; invariants preserved (26/19/3/4 counts, EXPECTED_SHAS 8 actions / 10 SHAs)
 - [Phase 196]: 196-02: WR-04 fixed via d89-proof.yml step env PROOF_SLOT indirection (upload-artifact line re-measured 66→68, 195-SEMGREP-CLOSURE row 22 annotate-only); 3 CHANGELOG archive links healed to .planning/milestones/v3.30-MILESTONE-AUDIT.md (release-identity 2/2, REL-01 untouched); 195-REVIEW-DISPOSITION.md at open: 0 with real fix SHAs 770bd506/df5b535d
 - [Phase 196]: 196-03: release identity synced to 3.31.0 red-first (release-identity candidate 07c4569c — RED observed '3.31.0' !== '3.30.2' at the REL-01 pin, GREEN 2/2 after pin + CHANGELOG edits); integrated gate green in one chained run at the candidate (npm test 3921/3880/fail 0/41 skipped, lint+format:check+build exit 0, chained rc 0); no tag created — v3.31.0 tag owned by 196-04
+- [Phase 196]: 196-05: all five 196-REVIEW findings fixed red-first — WR-02 fail-closed split-uses scanner, WR-03 full block-scalar header indicator/comment support, IN-01 single-scalar parseUsesRef unwrap, WR-01 dynamic rel01Message/EXPECTED_VERSION, IN-02 archive-repoint obligation in the v3.31 residual ledger; 196-REVIEW-DISPOSITION.md closed to open: 0 / total: 5 (fix commits 1a70c4c2, 2373b0b5, c63b9ecb; ledger close caec3f29)
 
 ## Deferred Items
 

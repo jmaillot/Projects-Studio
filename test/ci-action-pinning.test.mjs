@@ -24,6 +24,11 @@
       not cross-checked against the pinned SHA (195-REVIEW IN-02) — a
       cross-major SHA swap within one action's EXPECTED_SHAS set would pass
       the comment check; that limitation is documented, not enforced
+    - the scanner recognizes BLOCK-STYLE `uses:` mappings only — including
+      the WR-04 whitespace-before-colon (`uses : ...`) and quoted-key
+      (`"uses": ...`) spellings; FLOW-STYLE `{ uses: actions/... }` mappings
+      are NOT scanned (kept out of scope, documented not enforced, per
+      196-REVIEW WR-04)
    ===================================================================== */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

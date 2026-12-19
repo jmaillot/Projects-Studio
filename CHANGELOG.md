@@ -15,7 +15,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - IN-06 (plan 190-18): the stale team_members removal, livePair upsert and operator-promotion SSO group-sync db.tx bodies thread the tx scope into scope.run so paired writes and audit rows commit or roll back atomically.
 - Corrections: 190-REVIEW round 2 opened 8 findings (CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06) against the v3.30.1 close; all eight are fixed by plans 190-15, 190-16, 190-18 (190-REVIEW-DISPOSITION.md, 0 open / 15 fixed).
 
-Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
 
 ## [3.30.1] — 2026-12-17 — phase 190 gap closure (v3.30 campaign close): 190-REVIEW findings CR-01, CR-02, WR-01..03, IN-01, IN-02 fixed and 190-VERIFICATION gaps closed — re-release of the v3.30 close surface
 
@@ -25,7 +25,7 @@ Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.p
 - WR-02 (plan 190-12): restore list, preview, download and stat enforce the shared fail-closed per-run visibility predicate with red-first regression cells.
 - Corrections: 190-VERIFICATION (gaps_found 33/36) and 190-REVIEW superseded the v3.30.0 close statement; the 20-row campaign ledger stays 20/20 fixed and the 7 phase-review findings are fixed (190-REVIEW-DISPOSITION.md).
 
-Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
 
 ## [3.30.0] — 2026-12-16 — v3.30 SEC-06+ Medium/Low Campaign close (phases 185–190): 20/20 confirmed findings fixed, zero confirmed findings left open
 
@@ -36,7 +36,7 @@ Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.p
 - Phase 189 — upload retention + timer gate (SEC-10): orphan-upload sweep with fixed 24h grace (MED-09), timer permission gate with keyed 403 (LOW-09).
 - Phase 190 — campaign close: one 20-row disposition ledger (10 audit-medium + 10 audit-low) with F15 `server.js:wsLeaveMatch.owner-count-toctou` fixed by an in-transaction last-owner guard and F17 `backup-runs-visible-predicate-omitted-on-non-list-readers` fixed by a shared per-run visibility predicate (`src/core/backup-visibility.js`) across REST + MCP readers; 188 WR-01/02/03 review warnings closed red-first and D-08 push UI pending state fixed; 185/186/187 VALIDATION flipped to validated; 185–189 disposition ledgers at zero open rows; semgrep `--config auto` re-sweep evidence + 91-result triage recorded (zero findings on touched surfaces, nothing escalated); integrated gate `npm test` / `lint` / `format:check` / `build` green at the measured candidate.
 
-Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
 
 ## [3.29.15] — 2026-12-16 — phase 189 upload retention + timer gate (SEC-10): orphan-upload sweep and timer permission gate; backfill entry (phase 189 shipped untagged on 2026-12-16 — no separate tag was cut)
 

@@ -149,9 +149,16 @@
   5. Release sequence executed per the repo tagging rule: `package.json` version synced (minor bump from v3.30.2), CHANGELOG updated, annotated tag created by explicit commit SHA and pushed, `docker-publish` confirmed success, and REQUIREMENTS/STATE/PROJECT/MILESTONES closed.
 
 **Plans**: 4 plans
+**Wave 1**
 - [ ] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 196-03-PLAN.md — Red-first release-identity bump to 3.31.0, chained integrated gate at the candidate, record gate facts
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
 
 ## Progress

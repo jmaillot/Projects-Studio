@@ -36,12 +36,12 @@ metrics:
   duration: ~62 min (21:35Z → 22:37Z, incl ~14m CI watch)
   completed: 2026-12-19
 actuals:
-  tokens: 3700 # chars/4 over the realized diff
+  tokens: 4100 # chars/4 over the realized diff (all .planning-only)
   tasks: 3
-  commits: 2
+  commits: 3
 plan_head_before: 1fe50055b0f092dc824dab16a1777c0bf9c9f2f1
-plan_head_after: d45478f5 (close commit; the SUMMARY commit follows)
-commits: 2
+plan_head_after: 10d0a8f3 (metric commit; plan span 1fe50055..10d0a8f3, measured git rev-list --count = 3)
+commits: 3
 coverage:
   - deliverable: main pushed with the gated 3.31.2 candidate reachable on origin, no tag created (Task 1)
     verification: [{ kind: command, ref: "git push origin main 19b274e3..1fe50055; merge-base --is-ancestor CAND origin/main; ls-remote main == origin/main; no v3.31.2 locally/origin; v3.31.0/v3.31.1 objects+targets unchanged; post-candidate diff .planning-only", status: pass }]
@@ -70,7 +70,7 @@ coverage:
 
 **One-liner:** One-way annotated tag `v3.31.2` created by explicit gated candidate SHA `62378ea664ce3f610258ab11857826cabf0abbd4` (object `f08052529011304e222fa6cd84f7319bbd82b2c8`) after checkpoint approval, pushed and verified local==remote; tag-triggered run `50546483169` observed to completion (overall `failure` via the unrelated e2e job, **`docker-publish` = `success`**, image `ghcr.io/jmaillot/projects-studio:3.31.2`); audit Release & Tag Facts + Publish Record (v3.31.2) filled with observed facts; gap-closure bookkeeping closed across REQUIREMENTS/STATE/PROJECT/MILESTONES/ROADMAP and the `.planning`-only close commit `d45478f5` pushed to main.
 
-**Duration:** ~62 min (21:35Z → 22:37Z, incl ~14m CI watch) · **Tasks:** 3/3 · **Commits:** 1 close commit + 1 SUMMARY · **Files:** 5 modified + 1 created
+**Duration:** ~62 min (21:35Z → 22:37Z, incl ~14m CI watch) · **Tasks:** 3/3 · **Commits:** 3 (close `d45478f5` + SUMMARY `dc4afdee` + metric `10d0a8f3`, all pushed) · **Files:** 5 modified + 1 created
 
 ## What was built
 
@@ -127,7 +127,12 @@ coverage:
 
 ## Deviations from Plan
 
-None — plan executed exactly as written. (One in-plan observation: STATE.md "Operator Next Steps" still said 23/23 plans from the v3.31.1 close; updated to 26/26 with the patches mention for consistency with the plan's own progress truths — part of the dictated session-continuity/bookkeeping update, not a deviation.)
+None in substance — plan executed exactly as written. Two GSD verb interactions were corrected to preserve the plan's dictated values (documented, not deviations of plan substance):
+
+- `roadmap.update-plan-progress 196` ran as required but regressed the plan-dictated progress row (`Complete`/date → `In Progress`) and the `**Plans**` line (`complete` → `executed`); the regression was reverted so the plan's exact required strings stand (`| 196. Campaign Close | 10/10 | Complete | 2026-12-19 |`, `**Plans**: 10/10 plans complete (196-01..196-10)`) — the ROADMAP content was already correct from the plan's Part D step 15.
+- `state.record-metric` rewrote `state_head` to the docs commit; restored to the plan-dictated `62378ea664ce3f610258ab11857826cabf0abbd4` (the 3.31.2 candidate) while keeping the new metric row.
+
+(In-plan observation: STATE.md "Operator Next Steps" still said 23/23 plans from the v3.31.1 close; updated to 26/26 with the patches mention for consistency with the plan's own progress truths.)
 
 ## Authentication Gates
 

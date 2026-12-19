@@ -37,12 +37,12 @@ metrics:
   duration: ~35 min (incl 18m CI watch)
   completed: 2026-12-19
 actuals:
-  tokens: 5200
+  tokens: 6400
   tasks: 2
-  commits: 3
+  commits: 2
 plan_head_before: d9fd6dd5184a22d6e6d55b73099ede1a6166588e
-plan_head_after: 7d8a99eaddc2d6d2f80b7655e15eba59e4ea3897
-commits: 3
+plan_head_after: 1f1c77940b251d6c6750f5b5f38aead1d6acf04a
+commits: 2
 coverage:
   - deliverable: main pushed and candidate reachable on origin before any tag
     verification: [{ kind: command, ref: "git push origin main (149532fe..d9fd6dd5); git merge-base --is-ancestor c2f78eeb origin/main; ls-remote main == origin/main", status: pass }]

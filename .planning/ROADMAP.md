@@ -150,7 +150,7 @@
 
 **Plans**: 1/4 plans executed
 **Wave 1**
-- [ ] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
+- [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 196-02-PLAN.md — Fix 195 review findings WR-01..WR-04/IN-01/IN-02 red-first and heal the 3 CHANGELOG archive links

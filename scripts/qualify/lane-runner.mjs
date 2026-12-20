@@ -76,6 +76,11 @@ const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
  * and never mkdir-resurrects a phantom evidence tree beside the real
  * archived one (appendRows/executeSlot use recursive:true). */
 const ARCHIVE_ROOT = path.join(REPO_ROOT, '.planning', 'milestones', 'v3.24-phases');
+/* WR-01 (194 review, closed in the v3.31 debt pass): the CR-03 WRITE guard
+ * covers the WHOLE .planning/milestones/ tree — a sibling milestone directory
+ * (e.g. v3.25-phases) is preserved evidence exactly like the v3.24 archive.
+ * READS (resolvePhaseDir, READ_PHASE_DIR, SEAL_PATH) stay on ARCHIVE_ROOT. */
+const MILESTONES_ROOT = path.join(REPO_ROOT, '.planning', 'milestones');
 const resolvePhaseDir = slug => {
   const archived = path.join(ARCHIVE_ROOT, slug);
   return fs.existsSync(archived) ? archived : path.join(REPO_ROOT, '.planning', 'phases', slug);
@@ -97,7 +102,7 @@ const WRITE_ROOT = process.env.GSD_QUALIFY_EVIDENCE_ROOT
   : resolvePhaseDir('168-qualify-instrument-review-fixes');
 const WRITE_EVIDENCE_DIR = path.join(WRITE_ROOT, 'evidence');
 const insideArchive = p => {
-  const rel = path.relative(ARCHIVE_ROOT, path.resolve(p));
+  const rel = path.relative(MILESTONES_ROOT, path.resolve(p));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
 const PROOF_CAP = 20;
@@ -144,6 +149,47 @@ const sha256Hex = buf => createHash('sha256').update(buf).digest('hex');
  * and a 64-hex SHA-256 (Q7 Route A). Nothing else is loosened. */
 export const isCandidateSha = v => typeof v === 'string' && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v);
 const fileDigest = p => sha256Hex(fs.readFileSync(p));
+
+/* Default attested files for the flk-06 lane — path relative to the repo
+   root, paired with the row field that records their raw sha256. */
+const FLK06_ATTEST_FILES = Object.freeze([
+  Object.freeze({ field: 'serverJsSha256', rel: 'server.js' }),
+  Object.freeze({ field: 'uploadTestSha256', rel: FLK06_TEST_FILE }),
+  Object.freeze({ field: 'preloadSha256', rel: path.relative(REPO_ROOT, PRELOAD_PATH) }),
+]);
+
+/* Sibling asserted-string site fix (194 review, closed in the v3.31 debt
+   pass): the flk-06 attest block used to echo --candidate and hash whatever
+   happened to be in the working tree, with no check that the tree WAS the
+   candidate. Bind the identity before attesting: HEAD must equal the
+   candidate commit and every attested file must be clean against it, so the
+   recorded candidateHead names the bytes the slot was actually produced
+   against. Fail closed (throw) on any mismatch. */
+export function buildFlk06Attest(candidateSha, { root = REPO_ROOT, files = FLK06_ATTEST_FILES } = {}) {
+  if (typeof candidateSha !== 'string' || !/^[0-9a-f]{40}$/.test(candidateSha)) {
+    throw new Error(`flk-06 attestation requires a 40-hex git candidate commit, got "${candidateSha}"`);
+  }
+  const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const headRes = git(['rev-parse', 'HEAD']);
+  if (headRes.status !== 0) throw new Error('flk-06 attestation cannot resolve HEAD');
+  const head = String(headRes.stdout || '').trim();
+  if (head !== candidateSha) {
+    throw new Error(`flk-06 attestation refused — HEAD ${head.slice(0, 8)}… is not candidate ${candidateSha.slice(0, 8)}…`);
+  }
+  const rels = files.map(f => f.rel);
+  const dirty = git(['status', '--porcelain', '--untracked-files=normal', '--', ...rels]);
+  if (dirty.status !== 0) throw new Error('flk-06 attestation cannot read git status for the attested files');
+  if (String(dirty.stdout || '').trim() !== '') {
+    throw new Error(
+      `flk-06 attestation refused — attested files differ from candidate ${candidateSha.slice(0, 8)}…: ${String(dirty.stdout).trim().split('\n')[0]}`,
+    );
+  }
+  const attest = { candidateHead: candidateSha };
+  for (const { field, rel } of files) attest[field] = fileDigest(path.join(root, rel));
+  attest.node = process.version;
+  attest.platform = `${process.platform}/${process.arch}`;
+  return attest;
+}
 
 export function usageText() {
   return [
@@ -834,14 +880,13 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       if (appendRedacted(rowsAbs, intentRow) === 1) return 1;
     }
     if (lane === 'flk-06') {
-      const attest = {
-        candidateHead: candidateSha,
-        serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
-        uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
-        preloadSha256: fileDigest(PRELOAD_PATH),
-        node: process.version,
-        platform: `${process.platform}/${process.arch}`,
-      };
+      let attest;
+      try {
+        attest = buildFlk06Attest(candidateSha);
+      } catch (err) {
+        console.error(`lane-runner: refused slot ${slot} — ${err.message}`);
+        return 1;
+      }
       const intentRow = {
         kind: 'proof-intent',
         attemptId,
@@ -1006,14 +1051,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
           .reverse()
           .find(l => l.includes(`"proof-intent"`)) ?? '{}',
       );
-      const attest = intentRow.attest ?? {
-        candidateHead: candidateSha,
-        serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
-        uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
-        preloadSha256: fileDigest(PRELOAD_PATH),
-        node: process.version,
-        platform: `${process.platform}/${process.arch}`,
-      };
+      const attest = intentRow.attest ?? buildFlk06Attest(candidateSha);
       const outcomeRow = {
         kind: 'proof-outcome',
         attemptId,
@@ -1070,14 +1108,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         .reverse()
         .find(l => l.includes(`"proof-intent"`)) ?? '{}',
     );
-    const attest = intentRow.attest ?? {
-      candidateHead: candidateSha,
-      serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
-      uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
-      preloadSha256: fileDigest(PRELOAD_PATH),
-      node: process.version,
-      platform: `${process.platform}/${process.arch}`,
-    };
+    const attest = intentRow.attest ?? buildFlk06Attest(candidateSha);
     const outcomeRow = {
       kind: 'proof-outcome',
       attemptId,
@@ -1139,14 +1170,13 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
    * until the load PROCEDURE answers its health probe under affected load with
    * zero survivors. A failure here is an honest stop (exit 1, row retained). */
   if (lane === 'flk-06') {
-    const loadAttest = {
-      candidateHead: candidateSha,
-      serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
-      uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
-      preloadSha256: fileDigest(PRELOAD_PATH),
-      node: process.version,
-      platform: `${process.platform}/${process.arch}`,
-    };
+    let loadAttest;
+    try {
+      loadAttest = buildFlk06Attest(candidateSha);
+    } catch (err) {
+      console.error(`lane-runner: refused flk-06 load-liveness — ${err.message}`);
+      return 1;
+    }
     const loadOk = await runFlk06LoadLiveness({ cohort, candidateSha, rowsAbs, attest: loadAttest });
     if (loadOk !== 0) return 1;
   }

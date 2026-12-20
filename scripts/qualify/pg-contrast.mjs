@@ -525,6 +525,7 @@ async function runBatch(flags) {
     }
   }
 
+  const headMatchesCandidate = Boolean(head && head === candidate);
   const summary = {
     kind: 'contrast-summary',
     runs: declaration.runs,
@@ -532,7 +533,7 @@ async function runBatch(flags) {
     notExercisable,
     candidate,
     head,
-    headMatchesCandidate: Boolean(head && head === candidate),
+    headMatchesCandidate,
     decision: flags.decision,
     startedAt,
     finishedAt: new Date().toISOString(),
@@ -545,9 +546,18 @@ async function runBatch(flags) {
   );
   /* WR-03: return 1 when any observed row is not clean — a wrapper that
    * trusts the exit status can tell "one contrast cell proven" from "one
-   * contrast cell timed out / red". */
+   * contrast cell timed out / red".
+   * Sibling asserted-string site fix (194 review, closed in the v3.31 debt
+   * pass): headMatchesCandidate is now a gate, not just a recorded field —
+   * a batch run on a HEAD other than --candidate exits 1 (rows stay as the
+   * honest audit trail of what ran). */
   const allObservedClean = observedRows.every(r => r.exitCode === 0 && r.timedOut !== true && !r.reason);
-  return allObservedClean ? 0 : 1;
+  if (!headMatchesCandidate) {
+    console.error(
+      `pg-contrast: identity mismatch — HEAD ${head ? head.slice(0, 8) : '<unresolved>'} is not --candidate ${String(candidate).slice(0, 8)} — rows recorded, exit 1`,
+    );
+  }
+  return allObservedClean && headMatchesCandidate ? 0 : 1;
 }
 
 /* Redaction audit (T-167-20): scans every *.jsonl / *.md under the target,

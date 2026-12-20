@@ -427,6 +427,7 @@ test('NV4 structural pin: header and usage document the gitignored trust boundar
     assert.ok(slice.includes('PINNED_INPUTS'), `the ${name} states the binding covers PINNED_INPUTS`);
     assert.ok(slice.includes('git-tracked') || slice.includes('git-TRACKED'), `the ${name} states the binding covers git-tracked non-.planning content`);
     assert.ok(slice.includes('skip-worktree') || slice.includes('assume-unchanged'), `the ${name} mentions index-flag drift refusal`);
+    assert.ok(slice.includes('sparse checkout') || slice.includes('sparse-checkout'), `the ${name} documents the sparse-checkout policy`);
   }
   // the named boundary cells from the red-first commit are present
   const testSrc = fs.readFileSync(path.join(ROOT, 'test/nv4-gate-tree-binding.test.mjs'), 'utf8');

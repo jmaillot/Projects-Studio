@@ -265,6 +265,14 @@ test('a row keyed to a different candidate than --candidate is refused', () => {
   assert.ok(result.problems.some(p => p.includes('not the gated candidate')));
 });
 
+test('a row with no recorded candidate identity is refused when --candidate is held', () => {
+  const rows = [cleanOutcome(1)];
+  const result = gateLane(rows, { lane: 'flk-04', candidateSha: 'd'.repeat(64), bars: {} });
+  assert.equal(result.ok, false);
+  assert.ok(result.problems.some(p => p.includes('no valid candidate identity recorded')));
+  assert.equal(result.slots[0].candidateSha, null, 'a slot never borrows the gated candidate string it did not record');
+});
+
 test('--require-ledger-separation refuses a diagnosis-family row inside a proof ledger', () => {
   const rows = [cleanOutcome(1), { kind: 'capture', attemptId: 'diag-1', wall: '2026-12-08T00:00:00Z' }];
   const refused = gateLane(rows, { lane: 'flk-04', bars: { ledgerSeparation: true } });

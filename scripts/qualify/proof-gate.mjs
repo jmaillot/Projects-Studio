@@ -382,13 +382,22 @@ export function gateLane(rows, { lane, candidateSha = null, cohort = null, defau
       problems.push(`${row.attemptId ?? `slot ${slotNo}`}: attempt ${row.attempt} — only first attempts count (P2)`);
     }
     const recorded = row.candidateSha ?? row.candidateHead ?? (row.attest && row.attest.candidateHead);
-    if (candidateSha && isCandidateSha(candidateSha) && isCandidateSha(recorded) && recorded !== candidateSha) {
-      problems.push(`${row.attemptId ?? `slot ${slotNo}`}: keyed to candidate ${recorded.slice(0, 8)}…, not the gated candidate`);
+    /* Sibling asserted-string site fix (194 review, closed in the v3.31 debt
+       pass): holding a --candidate means every counted slot MUST record the
+       same candidate identity. A missing or malformed recorded identity used
+       to skip the mismatch check and inherit the gated string silently; now
+       it refuses, so a slot can never borrow the gate's asserted identity. */
+    if (candidateSha && isCandidateSha(candidateSha)) {
+      if (!isCandidateSha(recorded)) {
+        problems.push(`${row.attemptId ?? `slot ${slotNo}`}: no valid candidate identity recorded — cannot be bound to the gated candidate`);
+      } else if (recorded !== candidateSha) {
+        problems.push(`${row.attemptId ?? `slot ${slotNo}`}: keyed to candidate ${recorded.slice(0, 8)}…, not the gated candidate`);
+      }
     }
     slots.push({
       lane,
       cohort: cohortLabel,
-      candidateSha: recorded ?? candidateSha ?? null,
+      candidateSha: recorded ?? null,
       slot: slotNo,
       attempt: row.attempt ?? null,
       exitCode,

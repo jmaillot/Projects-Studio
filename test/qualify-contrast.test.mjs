@@ -31,7 +31,7 @@ const TOOL = path.join(ROOT, 'scripts', 'qualify', 'pg-contrast.mjs');
 
 const DECISION = 'Runs: 2\n- sqlite->pg: FK cascade order\n- pg->sqlite: default value drift\n';
 const DECLARED_RUNS = 2;
-const CANDIDATE = 'a'.repeat(40);
+const CANDIDATE = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
 const PROBE_DSN = 'postgres://q167probe:q167probe@127.0.0.1:57699/none';
 const UUID_SHAPE = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
 
@@ -271,4 +271,19 @@ test('(l) WR-04 hardening: parseDeclaration derives direction from the declared 
   // A pg->sqlite pair is normalized in the Q3 table shape, not invented.
   const pgFirst = parseDeclaration('Runs: 1\n- pg->sqlite: whatever the pair discriminates\n');
   assert.strictEqual(pgFirst.pairs[0].direction, 'pg->sqlite');
+});
+
+test('(m) HEAD/candidate identity mismatch gates exit 1 while rows remain auditable', () => {
+  const dir = tempDir();
+  const out = tempDir();
+  const decision = decisionFile(dir);
+  const mismatch = CANDIDATE === 'f'.repeat(40) ? 'e'.repeat(40) : 'f'.repeat(40);
+  const r = runTool(['--decision', decision, '--candidate', mismatch, '--out', out]);
+  assert.strictEqual(r.code, 1);
+  assert.match(r.stderr, /identity mismatch/);
+  const rows = readRows(out);
+  const summary = rows.find(row => row.kind === 'contrast-summary');
+  assert.ok(summary);
+  assert.strictEqual(summary.headMatchesCandidate, false);
+  assert.strictEqual(summary.candidate, mismatch);
 });

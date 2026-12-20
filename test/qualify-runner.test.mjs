@@ -26,6 +26,7 @@ import * as proofGate from '../scripts/qualify/proof-gate.mjs';
 import {
   LANE_DEFAULTS,
   appendRows,
+  buildFlk06Attest,
   buildFlk06LoadRow,
   buildSlotInvocation,
   executeSlot,
@@ -679,4 +680,55 @@ test('lane-runner --slot-start: usage documents the flag; non-integer / zero off
   assert.equal(await main([...base, '--slot-start', '0']), 2, 'slot-start below range');
   assert.equal(await main([...base, '--slot-start', 'x']), 2, 'slot-start non-integer');
   assert.equal(await main([...base, '--slot-start']), 2, 'slot-start without a value');
+});
+
+test('CR-03 archive guard refuses sibling milestone write targets', async () => {
+  const base = ['--lane', 'wal-02', '--slots', '1', '--cohort', 'cr03-sibling', '--mode', 'seq', '--candidate', 'a'.repeat(40)];
+  const targets = [
+    ['--rows', path.join(HERE, '..', '.planning', 'milestones', 'v3.25-phases', 'x', 'rows.jsonl')],
+    ['--out', path.join(HERE, '..', '.planning', 'milestones', 'v3.25-phases', 'x', 'out')],
+    ['--rows', path.join(HERE, '..', '.planning', 'milestones', 'rows.jsonl')],
+  ];
+  for (const [flag, target] of targets) {
+    assert.equal(await main([...base, flag, target]), 2, `${flag} ${target} is refused with the CR-03 archive exit code 2`);
+  }
+  const src = fs.readFileSync(path.join(HERE, '..', 'scripts', 'qualify', 'lane-runner.mjs'), 'utf8');
+  assert.ok(src.includes("const MILESTONES_ROOT = path.join(REPO_ROOT, '.planning', 'milestones');"), 'lane-runner defines MILESTONES_ROOT');
+  const at = src.indexOf('const insideArchive =');
+  const guard = src.slice(at, src.indexOf('};', at));
+  assert.ok(guard.includes('path.relative(MILESTONES_ROOT,'), 'insideArchive computes against MILESTONES_ROOT');
+  assert.ok(!guard.includes('ARCHIVE_ROOT'), 'insideArchive no longer scopes the guard to v3.24-phases');
+  assert.ok(src.includes('path.join(ARCHIVE_ROOT, slug)'), 'resolvePhaseDir reads stay on ARCHIVE_ROOT');
+});
+
+test('buildFlk06Attest binds candidateHead to HEAD and attested file bytes to the candidate', () => {
+  const dir = tmp();
+  const git = args => spawnSync('git', ['-c', 'user.email=t@test.local', '-c', 'user.name=t', ...args], { cwd: dir, encoding: 'utf8' });
+  try {
+    assert.equal(git(['init', '-q']).status, 0);
+    fs.writeFileSync(path.join(dir, 'server.js'), 'export const x = 1;\n');
+    fs.writeFileSync(path.join(dir, 'test.js'), 'ok\n');
+    fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'sub', 'preload.mjs'), 'pre\n');
+    assert.equal(git(['add', '.']).status, 0);
+    assert.equal(git(['commit', '-q', '-m', 'seed']).status, 0);
+    const head = git(['rev-parse', 'HEAD']).stdout.trim();
+    const files = [
+      { field: 'serverJsSha256', rel: 'server.js' },
+      { field: 'uploadTestSha256', rel: 'test.js' },
+      { field: 'preloadSha256', rel: 'sub/preload.mjs' },
+    ];
+    const ok = buildFlk06Attest(head, { root: dir, files });
+    assert.equal(ok.candidateHead, head);
+    assert.equal(ok.serverJsSha256.length, 64);
+    assert.equal(ok.preloadSha256.length, 64);
+
+    assert.throws(() => buildFlk06Attest('f'.repeat(40), { root: dir, files }), /HEAD .* is not candidate/);
+    assert.throws(() => buildFlk06Attest('a'.repeat(64), { root: dir, files }), /40-hex git candidate commit/);
+
+    fs.writeFileSync(path.join(dir, 'server.js'), 'export const x = 2;\n');
+    assert.throws(() => buildFlk06Attest(head, { root: dir, files }), /attested files differ from candidate/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

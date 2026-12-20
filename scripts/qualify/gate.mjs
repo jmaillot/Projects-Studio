@@ -16,7 +16,10 @@
         reporting is pinned on the git command line — a
         `status.showUntrackedFiles=no` config cannot hide it — and
         `git ls-files -v` REFUSES worktree drift hidden by
-        assume-unchanged/skip-worktree index flags). TRUST BOUNDARY: the
+        assume-unchanged/skip-worktree index flags; the refusal is
+        fail-closed regardless of content, so a partial/sparse checkout
+        must materialize the full tracked non-.planning tree before
+        gating). TRUST BOUNDARY: the
         binding covers git-TRACKED non-.planning content plus the
         PINNED_INPUTS digests; gitignored paths (`node_modules/`, `dist/`,
         `.env*`, `/data/`) are excluded and assumed provisioned from the
@@ -237,7 +240,10 @@ export function usageText() {
     'non-planning working tree must have no diff against the candidate and',
     'no untracked/modified files outside .planning — untracked reporting is',
     'pinned on the git command line (--untracked-files=normal) and drift',
-    'hidden by assume-unchanged/skip-worktree index flags is refused.',
+    'hidden by assume-unchanged/skip-worktree index flags is refused. The',
+    'index-flag refusal is fail-closed regardless of worktree content, so a',
+    'partial/sparse checkout (skip-worktree entries outside the sparse cone)',
+    'must materialize the full tracked non-.planning tree before gating.',
     'Trust boundary (IN-02): the binding covers git-tracked non-.planning',
     'content plus the PINNED_INPUTS digests; gitignored paths (node_modules/,',
     'dist/, .env*, /data/) are excluded and assumed provisioned from the',

@@ -96,10 +96,13 @@ test('REL-01: the manifest assertion message derives from the version under test
    v3.31.2 carries the incremental 196-REVIEW WR-04 fix by plan 196-08 —
    the pin-guard scanner recognizes whitespace-before-colon and quoted
    uses/run/script keys (flow-mapping limitation documented, not
-   enforced); the v3.31.0 and v3.31.1 tags are immutable.
+   enforced); the v3.31.0 and v3.31.1 tags are immutable; v3.31.3 ships
+   the v3.31 residual debt pass + milestone archive + 2026-12-20 one-shot
+   knip/semgrep audit triage (0 new findings); the v3.31.0–v3.31.2 tags
+   remain immutable.
    --------------------------------------------------------------------- */
 
-const EXPECTED_VERSION = '3.31.2';
+const EXPECTED_VERSION = '3.31.3';
 
 function rel01Message(expected) {
   return `package.json version must be ${expected} (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session`;

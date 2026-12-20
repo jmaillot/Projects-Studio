@@ -5,6 +5,15 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.3] — 2026-12-20 — v3.31 residual debt pass + milestone archive + 2026-12-20 one-shot audit triage
+
+- Residual debt pass — all 11 actionable v3.31 audit items fixed red-first (2FA budget charging/account-budget cleanup, malformed roster guards, MCP/REST cross-writer revision predicate + widened pg epoch columns, qualify lane-runner/gate identity guards, pin-guard flow-mapping keys); residual disposition record closed at 0 open, 1 deferred item acknowledged.
+- Milestone archive — phases 191–196 archived under `.planning/milestones/v3.31-phases/`; PROJECT/ROADMAP/STATE/MILESTONES/RETROSPECTIVE updated; requirements archived and the root `REQUIREMENTS.md` removed; CHANGELOG archive links repointed.
+- Audit hygiene — one-shot `semgrep --config auto` (65 findings = 40 non-literal-regexp + 25 known test/fixture/Dockerfile/app false positives; 0 new vs the 91-row baseline, 26 CI-pinning rows closed; zero on `server.js`/`mcp.js`/`export/restore.js`) and one-shot `knip` (32 unused files = 24 `.planning/` diagnostics + 8 dynamic-entry false positives; 87 internal-only unused exports; 2 duplicate exports) triaged on 2026-12-20, 0 actionable fixes.
+- Release — version 3.31.3 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; v3.31.0–v3.31.2 tags remain immutable.
+
+Full detail: [Milestone audit](.planning/milestones/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/milestones/v3.31-ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.31-REQUIREMENTS.md), [Residual dispositions](.planning/milestones/v3.31-RESIDUAL-DISPOSITIONS.md).
+
 ## [3.31.2] — 2026-12-19 — phase 196 gap closure (196-REVIEW WR-04): pin-guard scanner recognizes YAML uses-key spellings; v3.31 close surface re-released
 
 - Review closure (plan 196-08): 196-REVIEW WR-04 fixed red-first — the CI action pinning guard scanner now recognizes valid YAML spellings of the \`uses\` key (optional whitespace before the colon, single-/double-quoted keys) and of the block-scalar header (\`run : |\`, \`"run": |\` with quoted key and indicator/comment support), so a \`uses : ...\` or \`"uses": ...\` mutable ref is reported instead of bypassing the guard; 196-REVIEW-DISPOSITION.md 0 open / 6 fixed.

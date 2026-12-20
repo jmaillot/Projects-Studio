@@ -599,7 +599,10 @@ const PG_EPOCH_COLUMNS = new Set([
   'expires_at',
   'last_seen_at',
   'last_login_at',
+  'last_used_at', // Phase 191 debt pass: api_keys last-used stamp (MCP authenticate) — live pg overflowed int4
   'used_at',
+  'revoked_at', // api_keys revocation stamp — same int4 overflow on revoke
+  'granted_at', // instance_roles grant stamp — same int4 overflow on grant
   'next_attempt_at',
   'delivered_at',
   'next_run_at',

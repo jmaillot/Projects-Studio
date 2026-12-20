@@ -6397,7 +6397,12 @@ function stripMember(doc, memberId, userId = null) {
    F15 member routes fire it themselves after the outer db.tx resolves, so
    subscribers never see an uncommitted change. */
 async function updateDoc(workspaceId, edit, { bumpRevision = true, scope = db, emit = true } = {}) {
-  const row = await scope.get('select doc from workspaces where id = ?', [workspaceId]);
+  /* Phase 191 cross-writer hardening (out-of-scope observation, closed in the
+     v3.31 debt pass): read the revision with the doc and make the UPDATE
+     conditional on it so a concurrent writer (doc-PUT / MCP writeDoc / another
+     updateDoc route) cannot be silently overwritten — zero affected rows
+     surfaces the same 409 workspaceChanged the doc-PUT route answers. */
+  const row = await scope.get('select doc, revision from workspaces where id = ?', [workspaceId]);
   if (!row) throw httpError(404, 'Workspace not found', 'workspaceNotFound');
   const doc = JSON.parse(row.doc);
   await edit(doc); // D-05 ripple: callbacks may be async (ensureMember facade await)
@@ -6405,12 +6410,18 @@ async function updateDoc(workspaceId, edit, { bumpRevision = true, scope = db, e
      funnel — no path may persist an invalid member colour (docFromClient and
      normalizeDoc already normalise independently). */
   normalizeMemberColors(doc.data?.members);
-  await scope.run(
+  const upd = await scope.run(
     bumpRevision
-      ? 'update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?'
-      : 'update workspaces set doc = ?, updated_at = ? where id = ?',
-    [JSON.stringify(doc), now(), workspaceId],
+      ? 'update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?'
+      : 'update workspaces set doc = ?, updated_at = ? where id = ? and revision = ?',
+    [JSON.stringify(doc), now(), workspaceId, row.revision],
   );
+  if (upd.changes === 0) {
+    const fresh = await scope.get('select revision from workspaces where id = ?', [workspaceId]);
+    const conflict = httpError(409, 'Workspace changed elsewhere', 'workspaceChanged');
+    if (fresh) conflict.revision = fresh.revision;
+    throw conflict;
+  }
   /* [129-02] Post-commit push (PUSH-03, D-129-2): ONE hook at the funnel —
      every REST write caller rides updateDoc, so this single MCP.emit covers
      them all; individual call sites are never hooked. Fire-and-forget, AFTER
@@ -17395,7 +17406,12 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     const status = err.status || 500;
     if (status >= 500) logError(err);
-    if (!res.headersSent) json(res, status, { error: status >= 500 ? 'Internal server error' : err.message, code: err.code });
+    if (!res.headersSent)
+      json(res, status, {
+        error: status >= 500 ? 'Internal server error' : err.message,
+        code: err.code,
+        ...(err.revision !== undefined ? { revision: err.revision } : {}),
+      });
     else res.end();
   }
 });

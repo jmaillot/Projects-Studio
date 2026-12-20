@@ -453,7 +453,12 @@ export function createMcp(deps) {
        resolves, outside it (D-129-2): emitting inside would fire on rollback
        paths too (research pitfall 2). Fire-and-forget, never awaited. */
     const doc = await db.tx(async scope => {
-      const row = await db.get('select doc from workspaces where id = ?', [ws.id]);
+      /* Phase 191 cross-writer hardening (out-of-scope observation, closed in
+         the v3.31 debt pass): the row read carries its revision and the UPDATE
+         is conditional on it — a concurrent writer (REST doc-PUT or another
+         MCP write) that bumped the revision first makes this write affect
+         zero rows instead of silently overwriting its work. */
+      const row = await db.get('select doc, revision from workspaces where id = ?', [ws.id]);
       if (!row) throw new Error('Workspace not found');
       const doc = JSON.parse(row.doc);
       const storedDoc = JSON.parse(JSON.stringify(doc));
@@ -491,7 +496,16 @@ export function createMcp(deps) {
             : err.message,
         );
       }
-      await db.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(doc), now(), ws.id]);
+      const upd = await db.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?', [
+        JSON.stringify(doc),
+        now(),
+        ws.id,
+        row.revision,
+      ]);
+      if (upd.changes === 0) {
+        const fresh = await db.get('select revision from workspaces where id = ?', [ws.id]);
+        throw toolError(`workspaceChanged — the workspace changed elsewhere${fresh ? ` (current revision ${fresh.revision})` : ''}; re-read and retry`);
+      }
       await syncTaskFts(scope, ws.id, storedDoc, doc);
       return doc;
     });

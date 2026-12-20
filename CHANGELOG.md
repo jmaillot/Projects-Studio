@@ -5,6 +5,12 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.5] — 2026-12-20 — run-2 security audit closure: 18 confirmed findings + 8 needs-validation leads fixed
+
+- Confirmed findings (F1–F18) — hardened server.js and companions across auth/TFA/recovery, sessions/logout, upload quotas, notification fan-out deadlines, guest team scoping, OIDC/SMB/restore/MCP paths and CSV/task-list output escaping; all with red-first regression pins adjusted to the corrected contracts.
+- Needs-validation leads (NV1–NV8) — finishLogin rejects ASCII control characters in `next`; `TRUST_PROXY` now requires the peer to match `TRUST_PROXY_IPS` (IP/CIDR allowlist, loopback default, boot refusal on malformed tokens, docs/compose pins updated); qualification lanes bind HEAD/tree/seal/pinned inputs (archived preload path fixed) and lane-mode proof-gate requires `--candidate`; saved-view named writes serialize with mutex + tx + advisory lock + case-insensitive unique index; restore-probe token check unified; timer doc writes use the revision predicate; task-row rendering escapes identifiers; CSV export neutralizes formula-leading values.
+- Release — version 3.31.5 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; v3.31.0–v3.31.4 tags remain immutable.
+
 ## [3.31.4] — 2026-12-20 — CI heal: time-timer e2e fixture grants the member edit access required by the phase-189 timer write gate
 
 - `e2e/time-timer-flows.spec.mjs` now invites the throwaway member before building the fixture document and adds the accepted member id to project A's `members` list, so the phase-189 LOW-09 `timerProjectWritable` gate (`Can edit`) admits the member's timer start; public visibility alone is `Can view`. Test-only change, no product bytes.

@@ -166,7 +166,7 @@ function scanFlowUses(line) {
           key += line[i++];
         }
       } else {
-        while (i < n && !/[\s:,{}\[\]]/.test(line[i])) key += line[i++];
+        while (i < n && !/[\s:,{}[\]]/.test(line[i])) key += line[i++];
       }
       const afterKey = skipSpaces(i);
       if (line[afterKey] === ':') {

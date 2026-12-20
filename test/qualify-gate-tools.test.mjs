@@ -24,11 +24,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { appendRedacted, executeSlot, main as laneRunnerMain, resolveLaneTargets, slotExit } from '../scripts/qualify/lane-runner.mjs';
+import { appendRedacted, executeSlot, main as laneRunnerMain, resolveLaneTargets, runLane, slotExit } from '../scripts/qualify/lane-runner.mjs';
+import { PINNED_INPUTS } from '../scripts/qualify/seal-candidate.mjs';
 import {
   GATE_CMD_TIMEOUT_MS,
   buildGateRow,
@@ -1676,24 +1677,6 @@ test('REVIEW-03: executeSlot settles an error-shaped result when the spawn fails
 const LANE_RUNNER = path.join(ROOT, 'scripts', 'qualify', 'lane-runner.mjs');
 const ARCHIVE_167_DIR = path.join(ROOT, '.planning', 'milestones', 'v3.24-phases', '167-integrated-qualification-ledger-closure');
 
-function runLaneRunner(args) {
-  return new Promise(resolve => {
-    const child = spawn(process.execPath, [LANE_RUNNER, ...args], {
-      cwd: ROOT,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let out = '';
-    let err = '';
-    child.stdout.on('data', d => {
-      out += d;
-    });
-    child.stderr.on('data', d => {
-      err += d;
-    });
-    child.on('close', code => resolve({ code, out, err }));
-  });
-}
-
 test('FIX-168 CR-01+WR-11: preflightProblems refuses every NODE_OPTIONS instrumentation vehicle, never an innocent flag', () => {
   for (const vehicle of [
     '--import ./hook.mjs',
@@ -1828,59 +1811,125 @@ test('FIX-168 WR-12: zero-delta allowance lines are refused and a +N line covers
   assert.equal(overrun.ok, false, 'a fourth occurrence exceeds the declared count — refused');
 });
 
+/* NV3 moved the lane identity check ahead of the slot loop; the WR-14/WR-15
+ * regressions therefore run against a committed fixture repo (PINNED_INPUTS
+ * seeded, matching 167-SEAL.json) instead of borrowing the live worktree's
+ * identity, so each test still reaches the branch it owns. */
+function laneFixtureRepo({ copyRunner = false } = {}) {
+  const dir = tempDir('fix168-lane-fixture-');
+  const git = args => spawnSync('git', ['-c', 'user.email=t@test.local', '-c', 'user.name=t', ...args], { cwd: dir, encoding: 'utf8' });
+  assert.equal(git(['init', '-q']).status, 0);
+  if (copyRunner) {
+    const qualDir = path.join(dir, 'scripts', 'qualify');
+    fs.mkdirSync(qualDir, { recursive: true });
+    for (const rel of ['lane-runner.mjs', 'retire.mjs', 'seal-candidate.mjs']) {
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'qualify', rel), path.join(qualDir, rel));
+    }
+  }
+  for (const rel of PINNED_INPUTS) {
+    if (copyRunner && rel === 'scripts/qualify/lane-runner.mjs') continue;
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, `// fixture ${rel}\n`);
+  }
+  const captureLock = path.join(dir, '.planning', 'phases', '163-flk-04-restore-lock-lifecycle', 'diagnostics', 'capture-lock.mjs');
+  fs.mkdirSync(path.dirname(captureLock), { recursive: true });
+  fs.writeFileSync(captureLock, "export const CASE_LOCK = 'fixture-case-lock';\n");
+  assert.equal(git(['add', '-A']).status, 0);
+  assert.equal(git(['commit', '-qm', 'fixture candidate']).status, 0);
+  const head = git(['rev-parse', 'HEAD']).stdout.trim();
+  const tree = git(['rev-parse', 'HEAD^{tree}']).stdout.trim();
+  const sealPath = path.join(dir, '.planning', 'milestones', 'v3.24-phases', '167-integrated-qualification-ledger-closure', 'evidence', '167-SEAL.json');
+  fs.mkdirSync(path.dirname(sealPath), { recursive: true });
+  fs.writeFileSync(sealPath, JSON.stringify({ candidateSha: head, treeSha: tree }));
+  return { dir, head, tree, sealPath, git };
+}
+
 test('FIX-168 WR-14: a non-empty slot dir is a consumed slot — refused before any child spawns', async () => {
-  const dir = tempDir('fix168-wr14-');
+  const fixture = laneFixtureRepo();
+  const evidenceDir = tempDir('fix168-wr14-evidence-');
+  const origError = console.error;
+  let refusal = '';
   try {
-    const out = path.join(dir, 'out');
+    const out = path.join(evidenceDir, 'out');
     const consumed = path.join(out, 'SQLite-WAL-SEQ', '1');
     fs.mkdirSync(consumed, { recursive: true });
-    fs.writeFileSync(path.join(consumed, 'attempt-stdout.tap'), 'leftover evidence — the slot was consumed');
-    const rc = await laneRunnerMain([
-      '--lane',
-      'wal-02',
-      '--slots',
-      '1',
-      '--cohort',
-      'SQLite/WAL-SEQ',
-      '--mode',
-      'seq',
-      '--candidate',
-      'a'.repeat(40),
-      '--rows',
-      path.join(dir, 'rows.jsonl'),
-      '--out',
-      out,
-    ]);
+    const marker = path.join(consumed, 'attempt-stdout.tap');
+    fs.writeFileSync(marker, 'leftover evidence — the slot was consumed');
+    console.error = (...args) => {
+      refusal += args.map(String).join(' ');
+    };
+    const rows = path.join(evidenceDir, 'rows.jsonl');
+    let rc;
+    try {
+      rc = await runLane({
+        lane: 'wal-02',
+        slots: 1,
+        cohort: 'SQLite/WAL-SEQ',
+        mode: 'seq',
+        candidateSha: fixture.head,
+        rowsAbs: rows,
+        outAbs: out,
+        root: fixture.dir,
+      });
+    } finally {
+      console.error = origError;
+    }
     assert.equal(rc, 1, 'a consumed slot is an honest stop (exit 1)');
+    assert.match(refusal, /refusing slot 1 .* is not empty/, `the refusal names the consumed slot, got: ${refusal}`);
+    assert.equal(fs.readFileSync(marker, 'utf8'), 'leftover evidence — the slot was consumed', 'the consumed slot evidence is untouched');
+    assert.equal(fs.existsSync(rows), false, 'no row is appended before the consumed-slot check');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    console.error = origError;
+    fs.rmSync(fixture.dir, { recursive: true, force: true });
+    fs.rmSync(evidenceDir, { recursive: true, force: true });
   }
 });
 
 test('FIX-168 WR-15: an unexpected throw is a boundary refusal — exit 1, a refused line, never a stack trace', async () => {
-  const dir = tempDir('fix168-wr15-');
+  const fixture = laneFixtureRepo({ copyRunner: true });
+  const evidenceDir = tempDir('fix168-wr15-evidence-');
   try {
-    const rowsDir = path.join(dir, 'rows-is-a-directory');
+    const rowsDir = path.join(evidenceDir, 'rows-is-a-directory');
     fs.mkdirSync(rowsDir);
-    const r = await runLaneRunner([
-      '--lane',
-      'flk-04',
-      '--slots',
-      '1',
-      '--cohort',
-      'c',
-      '--candidate',
-      'a'.repeat(40),
-      '--rows',
-      rowsDir,
-      '--out',
-      path.join(dir, 'out'),
-    ]);
+    const r = await new Promise(resolve => {
+      const child = spawn(
+        process.execPath,
+        [
+          path.join(fixture.dir, 'scripts', 'qualify', 'lane-runner.mjs'),
+          '--lane',
+          'flk-04',
+          '--slots',
+          '1',
+          '--cohort',
+          'c',
+          '--candidate',
+          fixture.head,
+          '--rows',
+          rowsDir,
+          '--out',
+          path.join(evidenceDir, 'out'),
+        ],
+        { cwd: fixture.dir, stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      let out = '';
+      let err = '';
+      child.stdout.on('data', d => {
+        out += d;
+      });
+      child.stderr.on('data', d => {
+        err += d;
+      });
+      child.on('close', code => resolve({ code, out, err }));
+    });
     assert.equal(r.code, 1, 'the direct CLI exits 1 through the boundary, not an unhandled rejection');
     assert.match(r.err, /lane-runner: refused — /, 'the refusal line names the underlying error');
     assert.ok(!r.err.includes('at '), 'no stack frames leak to the operator');
+    assert.ok(!r.err.includes('lane identity refused'), `identity passed — the throw reached the boundary, got: ${r.err}`);
+    assert.match(r.err, /directory|EISDIR/i, 'the refusal carries the underlying filesystem error');
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(fixture.dir, { recursive: true, force: true });
+    fs.rmSync(evidenceDir, { recursive: true, force: true });
   }
 });
 

@@ -1,11 +1,12 @@
 /* Salted recovery-code storage unit suite (phase 187 plan 03, LOW-04).
    Pins the D-05 format (`scrypt$N$r$p$salt$key`, per-code 16-byte salt) and
-   the D-06 legacy contract (unsalted sha256 rows verify until consumed).
-   Pure unit — imports directly from totp.js, no server. No mocks. */
+   the F12 (run-2 audit) contract: 128-bit generated codes and legacy
+   unsalted sha256 rows are rejected outright. Pure unit — imports directly
+   from totp.js, no server. No mocks. */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
-import { hashRecoveryCode, normalizeRecoveryCode, recoveryHash, verifyRecoveryCode } from '../totp.js';
+import { generateRecoveryCode, hashRecoveryCode, normalizeRecoveryCode, recoveryHash, verifyRecoveryCode } from '../totp.js';
 
 test('D-05: hashRecoveryCode emits the scrypt$N$r$p$salt$key tagged format with a 16-byte salt', () => {
   const stored = hashRecoveryCode(normalizeRecoveryCode('abcd-1234'));
@@ -34,16 +35,26 @@ test('D-05: verifyRecoveryCode accepts the matching salted row and rejects a dif
   assert.equal(verifyRecoveryCode('', stored), false, 'empty code rejected');
 });
 
-test('D-06: a legacy unsalted sha256 row still verifies (timing-safe compare with a length guard)', () => {
+test('F12: legacy unsalted sha256 rows and every non-scrypt format are rejected', () => {
   const code = normalizeRecoveryCode('abcd-1234');
   const legacy = recoveryHash(code); // bare sha256 hex, exactly what pre-187 rows hold
-  assert.equal(verifyRecoveryCode(code, legacy), true, 'legacy sha256 row verifies (D-06)');
+  assert.equal(verifyRecoveryCode(code, legacy), false, 'legacy unsalted sha256 row never authorizes again');
   assert.equal(verifyRecoveryCode(normalizeRecoveryCode('ffff-9999'), legacy), false, 'wrong code against legacy row rejected');
-  // Length-guard / malformed legacy digests must return false, never throw
-  // (timingSafeEqual throws on mismatched lengths — Pitfall 4).
+  // Malformed/foreign digests must return false, never throw.
   assert.equal(verifyRecoveryCode(code, 'zz'), false, 'invalid hex digest → false, no throw');
   assert.equal(verifyRecoveryCode(code, ''), false, 'empty digest → false, no throw');
   assert.equal(verifyRecoveryCode(code, 'bcrypt$10$abc'), false, 'foreign format → false, no throw');
+});
+
+test('F12: generated recovery codes carry 128 bits (32 hex chars, eight dash-separated groups)', () => {
+  const seen = new Set();
+  for (let i = 0; i < 50; i++) {
+    const code = generateRecoveryCode();
+    assert.match(code, /^[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/, `128-bit grouped lowercase hex, got ${code}`);
+    assert.equal(normalizeRecoveryCode(code).length, 32, 'normalized code is 32 hex chars');
+    seen.add(code);
+  }
+  assert.equal(seen.size, 50, 'generated codes are distinct');
 });
 
 test('Pitfall 5: verify honors the N/r/p params stored in the tag, under the maxmem guard', () => {

@@ -26,26 +26,26 @@ export const LCOLS = {
   project: [() => tMsg('page.field.project'), '160px'],
 };
 export function cellStatus(t) {
-  return `<button class="pillbtn" data-a="pop" data-pop="status" data-id="${t.id}" aria-label="${tMsg('a11y.taskStatus', { status: ST[t.status].name })}">${stPill(t.status)}</button>`;
+  return `<button class="pillbtn" data-a="pop" data-pop="status" data-id="${esc(t.id)}" aria-label="${tMsg('a11y.taskStatus', { status: ST[t.status].name })}">${stPill(t.status)}</button>`;
 }
 export function cellAssignee(t) {
   const as = t.assignees || [];
   const m = mem(as[0]);
   const label = as.length ? `${m?.name || ''}${as.length > 1 ? ` +${as.length - 1}` : ''}` : tMsg('common.unassigned');
-  return `<button class="pillbtn ${as.length ? '' : 'empty'}" data-a="pop" data-pop="assignee" data-id="${t.id}" aria-label="${tMsg('page.field.assignee')}">${avStack(as, 3, 'sm', false)}<span class="trunc">${esc(label)}</span></button>`;
+  return `<button class="pillbtn ${as.length ? '' : 'empty'}" data-a="pop" data-pop="assignee" data-id="${esc(t.id)}" aria-label="${tMsg('page.field.assignee')}">${avStack(as, 3, 'sm', false)}<span class="trunc">${esc(label)}</span></button>`;
 }
 export function cellPrio(t) {
-  return `<button class="pillbtn ${t.priority === 'none' ? 'empty' : ''}" data-a="pop" data-pop="priority" data-id="${t.id}" aria-label="${tMsg('page.field.priority')}">${prPill(t.priority)}</button>`;
+  return `<button class="pillbtn ${t.priority === 'none' ? 'empty' : ''}" data-a="pop" data-pop="priority" data-id="${esc(t.id)}" aria-label="${tMsg('page.field.priority')}">${prPill(t.priority)}</button>`;
 }
 export function cellDue(t) {
-  return `<button class="pillbtn ${t.due ? (isOver(t) ? 'over' : '') : 'empty'}" data-a="pop" data-pop="date" data-field="due" data-id="${t.id}" aria-label="${tMsg('page.field.due')}">${t.due ? `${ic('calendar', 13)}<span class="num">${relDate(t.due)}</span>` : `${ic('calendar', 13)}<span>${tMsg('common.setDate')}</span>`}</button>`;
+  return `<button class="pillbtn ${t.due ? (isOver(t) ? 'over' : '') : 'empty'}" data-a="pop" data-pop="date" data-field="due" data-id="${esc(t.id)}" aria-label="${tMsg('page.field.due')}">${t.due ? `${ic('calendar', 13)}<span class="num">${relDate(t.due)}</span>` : `${ic('calendar', 13)}<span>${tMsg('common.setDate')}</span>`}</button>`;
 }
 export function cellLabels(t) {
-  return `<button class="pillbtn ${t.labels.length ? '' : 'empty'}" data-a="pop" data-pop="labels" data-id="${t.id}" aria-label="${tMsg('page.field.labels')}" style="gap:4px;overflow:hidden">${t.labels.length ? t.labels.slice(0, 2).map(lbl).join('') + (t.labels.length > 2 ? `<span class="faint" style="font-size:11px">+${t.labels.length - 2}</span>` : '') : `${ic('tag', 13)}<span>${tMsg('act.add')}</span>`}</button>`;
+  return `<button class="pillbtn ${t.labels.length ? '' : 'empty'}" data-a="pop" data-pop="labels" data-id="${esc(t.id)}" aria-label="${tMsg('page.field.labels')}" style="gap:4px;overflow:hidden">${t.labels.length ? t.labels.slice(0, 2).map(lbl).join('') + (t.labels.length > 2 ? `<span class="faint" style="font-size:11px">+${t.labels.length - 2}</span>` : '') : `${ic('tag', 13)}<span>${tMsg('act.add')}</span>`}</button>`;
 }
 export function cellProject(t) {
   const p = proj(t.project);
-  return `<button class="pillbtn" data-a="pop" data-pop="project" data-id="${t.id}" aria-label="${tMsg('page.field.project')}"><span class="pdot" style="--c:${pColor(p)}"></span><span class="trunc">${esc(p?.name)}</span></button>`;
+  return `<button class="pillbtn" data-a="pop" data-pop="project" data-id="${esc(t.id)}" aria-label="${tMsg('page.field.project')}"><span class="pdot" style="--c:${pColor(p)}"></span><span class="trunc">${esc(p?.name)}</span></button>`;
 }
 export const CELL = { status: cellStatus, assignee: cellAssignee, priority: cellPrio, due: cellDue, labels: cellLabels, project: cellProject };
 
@@ -64,17 +64,17 @@ export function taskRow(t, cols, tpl, opt = {}) {
      through store.taskProg. */
   const leaves = leafEntries(t.subtasks);
   const lsd = leaves.filter(s => s.done).length;
-  return `<div class="trow ${t.status === 'done' ? 'done' : ''} ${sel ? 'sel' : ''}${fxc('done', t.id)}${fxc('added', t.id)}" style="--cols:${tpl}" data-task-row="${t.id}" data-group="${opt.group || ''}" data-lkey="${opt.key || ''}" data-ctx="task" data-id="${t.id}">
-    <div class="handle" draggable="${opt.drag !== false}" data-drag-row="${t.id}" aria-hidden="true">${opt.drag !== false ? ic('grip-vertical', 14) : ''}</div>
+  return `<div class="trow ${t.status === 'done' ? 'done' : ''} ${sel ? 'sel' : ''}${fxc('done', t.id)}${fxc('added', t.id)}" style="--cols:${tpl}" data-task-row="${esc(t.id)}" data-group="${esc(opt.group || '')}" data-lkey="${esc(opt.key || '')}" data-ctx="task" data-id="${esc(t.id)}">
+    <div class="handle" draggable="${opt.drag !== false}" data-drag-row="${esc(t.id)}" aria-hidden="true">${opt.drag !== false ? ic('grip-vertical', 14) : ''}</div>
     <div class="c-check">${
       opt.complete
-        ? `<input type="checkbox" class="check round" ${t.status === 'done' ? 'checked' : ''} data-a="toggleDone" data-id="${t.id}" aria-label="${tMsg('a11y.markComplete', { title: esc(t.title) })}">`
-        : `<input type="checkbox" class="check" ${sel ? 'checked' : ''} data-a="selRow" data-id="${t.id}" aria-label="${tMsg('a11y.selectTask', { title: esc(t.title) })}">`
+        ? `<input type="checkbox" class="check round" ${t.status === 'done' ? 'checked' : ''} data-a="toggleDone" data-id="${esc(t.id)}" aria-label="${tMsg('a11y.markComplete', { title: esc(t.title) })}">`
+        : `<input type="checkbox" class="check" ${sel ? 'checked' : ''} data-a="selRow" data-id="${esc(t.id)}" aria-label="${tMsg('a11y.selectTask', { title: esc(t.title) })}">`
     }</div>
-    <div class="ttl" ${editing ? '' : `data-a="openTask" data-id="${t.id}"`} data-dbl="editTitle">
-      ${t.subtasks.length ? `<span class="ibtn ibtn-xs" data-a="expandRow" data-id="${t.id}" aria-label="${open ? tMsg('a11y.hideSubtasks') : tMsg('a11y.showSubtasks')}" aria-expanded="${!!open}" style="margin-left:-4px">${ic(open ? 'chevron-down' : 'chevron-right', 13)}</span>` : '<span style="width:18px;flex-shrink:0"></span>'}
-      <span class="key">${t.key}</span>
-      ${editing ? `<input class="inline-in" id="edit-title" data-in="noop" data-blur="commitTitle" data-key-enter="commitTitle" data-id="${t.id}" value="${esc(t.title)}" aria-label="${tMsg('a11y.taskTitle')}">` : `<span class="tt">${esc(t.title)}</span>`}
+    <div class="ttl" ${editing ? '' : `data-a="openTask" data-id="${esc(t.id)}"`} data-dbl="editTitle">
+      ${t.subtasks.length ? `<span class="ibtn ibtn-xs" data-a="expandRow" data-id="${esc(t.id)}" aria-label="${open ? tMsg('a11y.hideSubtasks') : tMsg('a11y.showSubtasks')}" aria-expanded="${!!open}" style="margin-left:-4px">${ic(open ? 'chevron-down' : 'chevron-right', 13)}</span>` : '<span style="width:18px;flex-shrink:0"></span>'}
+      <span class="key">${esc(t.key)}</span>
+      ${editing ? `<input class="inline-in" id="edit-title" data-in="noop" data-blur="commitTitle" data-key-enter="commitTitle" data-id="${esc(t.id)}" value="${esc(t.title)}" aria-label="${tMsg('a11y.taskTitle')}">` : `<span class="tt">${esc(t.title)}</span>`}
       ${t.recur ? `<span class="meta-mini" data-tip="${tMsg('a11y.repeats', { freq: esc(t.recur.toLowerCase()) })}">${ic('repeat', 11)}</span>` : ''}
       ${t.subtasks.length ? `<span class="meta-mini">${ic('list-checks', 11)}${lsd}/${leaves.length}<span style="width:52px;display:inline-flex" data-tip="${tMsg('page.columns.progress')}">${progBar(taskProg(t), lsd === leaves.length ? 'green' : '')}</span></span>` : ''}
       ${cc ? `<span class="meta-mini">${ic('message-square', 11)}${cc}</span>` : ''}
@@ -82,7 +82,7 @@ export function taskRow(t, cols, tpl, opt = {}) {
       ${/* Phase 172 (172-02, D-01/D-02): the row-level start/stop control — the server auto-switches, the UI never asks. */ timerButton(t)}${/* Phase 172 (172-02, D-04): the flagged note for a discarded abandoned timer. */ timerAbandonedFlag(t)}
     </div>
     ${cols.map(c => `<div class="c-meta c-${c === 'labels' ? 'lbl' : c}">${CELL[c](t)}</div>`).join('')}
-    <div class="c-more"><button class="ibtn ibtn-sm" data-a="ctxBtn" data-ctx="task" data-id="${t.id}" aria-label="${tMsg('a11y.moreActions')}">${ic('ellipsis', 15)}</button></div>
+    <div class="c-more"><button class="ibtn ibtn-sm" data-a="ctxBtn" data-ctx="task" data-id="${esc(t.id)}" aria-label="${tMsg('a11y.moreActions')}">${ic('ellipsis', 15)}</button></div>
   </div>
   ${open ? `<div class="subrows" style="--cols:${tpl}">${treeChecklist.fn ? treeChecklist.fn(t, { compact: true, rowClass: 'subrow', columns: cols }) : ''}</div>` : ''}`;
 }
@@ -99,7 +99,7 @@ export function listHtml(groups, key, opt = {}) {
         'list-checks',
         tMsg('page.tasks.emptyTitle'),
         tMsg('page.tasks.emptyBody'),
-        `<button class="btn btn-primary btn-sm" data-a="newTask" ${opt.project ? `data-project="${opt.project}"` : ''}>${ic('plus', 14)}${tMsg('act.newTask')}</button>`,
+        `<button class="btn btn-primary btn-sm" data-a="newTask" ${opt.project ? `data-project="${esc(opt.project)}"` : ''}>${ic('plus', 14)}${tMsg('act.newTask')}</button>`,
       )
     );
   const v = S.views[key];
@@ -118,15 +118,15 @@ export function listHtml(groups, key, opt = {}) {
         const comp = S.ui.composer && S.ui.composer.ctx === key && S.ui.composer.group === g.key;
         return `${
           groups.length > 1 || g.key !== 'all'
-            ? `<div class="grp" data-grp-drop="${g.key}" data-key="${key}">
-          <button class="ibtn ibtn-xs" data-a="toggleGroup" data-gk="${gk}" aria-expanded="${!coll}" aria-label="${tMsg('a11y.toggleGroup')}">${ic(coll ? 'chevron-right' : 'chevron-down', 13)}</button>
+            ? `<div class="grp" data-grp-drop="${esc(g.key)}" data-key="${key}">
+          <button class="ibtn ibtn-xs" data-a="toggleGroup" data-gk="${esc(gk)}" aria-expanded="${!coll}" aria-label="${tMsg('a11y.toggleGroup')}">${ic(coll ? 'chevron-right' : 'chevron-down', 13)}</button>
           ${g.html || ''}<span>${esc(g.name)}</span><span class="cnt">${g.tasks.length}</span>
-          ${opt.noAdd ? '' : `<button class="ibtn ibtn-xs" data-a="startComposer" data-ctx="${key}" data-group="${g.key}" data-gb="${esc(JSON.stringify(g.set || {}))}" aria-label="${tMsg('a11y.addTaskTo', { name: esc(g.name) })}">${ic('plus', 13)}</button>`}
+          ${opt.noAdd ? '' : `<button class="ibtn ibtn-xs" data-a="startComposer" data-ctx="${key}" data-group="${esc(g.key)}" data-gb="${esc(JSON.stringify(g.set || {}))}" aria-label="${tMsg('a11y.addTaskTo', { name: esc(g.name) })}">${ic('plus', 13)}</button>`}
         </div>`
             : ''
         }
         ${coll ? '' : g.tasks.map(t => taskRow(t, cols, tpl, { group: g.key, drag: opt.drag, complete: opt.complete, key })).join('')}
-        ${coll || opt.noAdd ? '' : comp ? `<div class="addrow" style="background:var(--surface-2)">${ic('plus', 14)}<input class="inline-in" id="composer-in" data-key-enter="commitComposer" placeholder="${tMsg('a11y.composerPlaceholder')}" aria-label="${tMsg('a11y.newTaskName')}"></div>` : `<button class="addrow" data-a="startComposer" data-ctx="${key}" data-group="${g.key}" data-gb="${esc(JSON.stringify(g.set || {}))}">${ic('plus', 14)}${tMsg('act.addTask')}</button>`}`;
+        ${coll || opt.noAdd ? '' : comp ? `<div class="addrow" style="background:var(--surface-2)">${ic('plus', 14)}<input class="inline-in" id="composer-in" data-key-enter="commitComposer" placeholder="${tMsg('a11y.composerPlaceholder')}" aria-label="${tMsg('a11y.newTaskName')}"></div>` : `<button class="addrow" data-a="startComposer" data-ctx="${key}" data-group="${esc(g.key)}" data-gb="${esc(JSON.stringify(g.set || {}))}">${ic('plus', 14)}${tMsg('act.addTask')}</button>`}`;
       })
       .join('')}
   </div>${bulkBar(all)}`;
@@ -309,16 +309,16 @@ export function actHtml(a, opt = {}) {
   const t = a.task ? task(a.task) : null;
   const p = a.project ? proj(a.project) : null;
   const obj = t
-    ? `<span class="obj" data-a="openTask" data-id="${t.id}">${esc(t.title)}</span>`
+    ? `<span class="obj" data-a="openTask" data-id="${esc(t.id)}">${esc(t.title)}</span>`
     : p
-      ? `<span class="obj" data-a="go" data-r="project" data-id="${p.id}">${esc(p.name)}</span>`
+      ? `<span class="obj" data-a="go" data-r="project" data-id="${esc(p.id)}">${esc(p.name)}</span>`
       : '';
   return `<div class="fitem">${av(a.by, 'sm')}<div class="grow"><b>${esc(m?.id === D().me ? tMsg('common.you') : m?.name || tMsg('common.someone'))}</b> <span class="muted">${esc(verbLabel(a.verb))}</span> ${obj} ${a.extra ? actExtraHtml(a.extra) : ''}${opt.proj && p && t ? ` <span class="faint">${tMsg('act.extra.inProject')} ${esc(p.name)}</span>` : ''}</div><time>${ago(a.at)}</time></div>`;
 }
 export function miniRow(t, opt = {}) {
   const p = proj(t.project);
-  return `<div class="mini ${t.status === 'done' ? 'done' : ''}${fxc('done', t.id)}${fxc('added', t.id)}" data-a="openTask" data-id="${t.id}" data-ctx="task" role="button" tabindex="0">
-    <input type="checkbox" class="check round" ${t.status === 'done' ? 'checked' : ''} data-a="toggleDone" data-id="${t.id}" aria-label="${tMsg('a11y.completeTask', { title: esc(t.title) })}">
+  return `<div class="mini ${t.status === 'done' ? 'done' : ''}${fxc('done', t.id)}${fxc('added', t.id)}" data-a="openTask" data-id="${esc(t.id)}" data-ctx="task" role="button" tabindex="0">
+    <input type="checkbox" class="check round" ${t.status === 'done' ? 'checked' : ''} data-a="toggleDone" data-id="${esc(t.id)}" aria-label="${tMsg('a11y.completeTask', { title: esc(t.title) })}">
     <span data-tip="${ST[t.status].name}">${stIcon(t.status)}</span>
     <span class="tt">${esc(t.title)}</span>
     ${opt.noProj ? '' : `<span class="pj hide-m"><span class="pdot" style="--c:${pColor(p)}"></span><span class="trunc">${esc(p.name)}</span></span>`}

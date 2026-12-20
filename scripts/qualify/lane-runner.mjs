@@ -66,6 +66,7 @@ import console from 'node:console';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { assertRedacted } from './retire.mjs';
+import { PINNED_INPUTS } from './seal-candidate.mjs';
 
 const MODULE_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
@@ -89,6 +90,10 @@ const resolvePhaseDir = slug => {
  * references — the seal is READ here, never rewritten. */
 const READ_PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
 const SEAL_PATH = path.join(READ_PHASE_DIR, 'evidence', '167-SEAL.json');
+/* NV3: the seal path relative to the repo root so a fixture root can carry
+ * its own seal (the identity checks target any injected root). */
+const SEAL_REL = path.relative(REPO_ROOT, SEAL_PATH);
+const sealPathForRoot = root => path.join(root, SEAL_REL);
 /* CR-03: reads and writes are SEPARATE roots — the same policy gate.mjs
  * applies. The CR-02 resolution pointed EVERY phase-rooted constant into
  * the archive, so a default lane run appended to (and its executeSlot
@@ -176,6 +181,29 @@ export function buildFlk06Attest(candidateSha, { root = REPO_ROOT, files = FLK06
   if (head !== candidateSha) {
     throw new Error(`flk-06 attestation refused — HEAD ${head.slice(0, 8)}… is not candidate ${candidateSha.slice(0, 8)}…`);
   }
+  /* NV3: bind the WHOLE non-.planning tree (tracked + untracked + index
+   * flags) to the candidate, not just the three attested files — drift in
+   * any other executed dependency is refused, not silently attested. */
+  const treeRes = git(['rev-parse', `${candidateSha}^{tree}`]);
+  if (treeRes.status !== 0) throw new Error('flk-06 attestation cannot resolve the candidate tree');
+  const treeSha = String(treeRes.stdout || '').trim();
+  const treeDiff = git(['diff', '--exit-code', candidateSha, '--', '.', ':!.planning']);
+  if (treeDiff.status !== 0) {
+    throw new Error(`flk-06 attestation refused — working tree differs from candidate ${candidateSha.slice(0, 8)}… outside .planning`);
+  }
+  const treeStatus = git(['status', '--porcelain', '--untracked-files=normal', '--', '.', ':!.planning']);
+  if (treeStatus.status !== 0) throw new Error('flk-06 attestation cannot read git status for the tree');
+  if (String(treeStatus.stdout || '').trim() !== '') {
+    throw new Error(`flk-06 attestation refused — untracked or modified files outside .planning: ${String(treeStatus.stdout).trim().split('\n')[0]}`);
+  }
+  const flaggedRes = git(['ls-files', '-v', '--', '.', ':!.planning']);
+  if (flaggedRes.status !== 0) throw new Error('flk-06 attestation cannot read git ls-files for the tree');
+  const flagged = String(flaggedRes.stdout || '')
+    .split('\n')
+    .filter(l => l.length > 0 && /^[a-zS]/.test(l));
+  if (flagged.length > 0) {
+    throw new Error(`flk-06 attestation refused — index flags hide worktree drift: ${flagged.slice(0, 5).join(', ')}`);
+  }
   const rels = files.map(f => f.rel);
   const dirty = git(['status', '--porcelain', '--untracked-files=normal', '--', ...rels]);
   if (dirty.status !== 0) throw new Error('flk-06 attestation cannot read git status for the attested files');
@@ -184,11 +212,92 @@ export function buildFlk06Attest(candidateSha, { root = REPO_ROOT, files = FLK06
       `flk-06 attestation refused — attested files differ from candidate ${candidateSha.slice(0, 8)}…: ${String(dirty.stdout).trim().split('\n')[0]}`,
     );
   }
-  const attest = { candidateHead: candidateSha };
+  const attest = { candidateHead: candidateSha, treeSha, treeClean: true };
   for (const { field, rel } of files) attest[field] = fileDigest(path.join(root, rel));
   attest.node = process.version;
   attest.platform = `${process.platform}/${process.arch}`;
   return attest;
+}
+
+/* NV3: bind ANY lane's executed tree to the sealed candidate before a slot
+ * spawns. HEAD must equal the 40-hex candidate, the seal record must name
+ * that candidate and its tree, the non-.planning worktree must be clean
+ * (tracked, untracked, index-flag hidden drift all refused) and every
+ * PINNED_INPUT — including the archived .planning preload — must exist and
+ * match the candidate. Fail-closed: callers throw/refuse on any problem. */
+export function laneIdentityProblems(candidateSha, { root = REPO_ROOT, sealPath = sealPathForRoot(root) } = {}) {
+  const problems = [];
+  if (typeof candidateSha !== 'string' || !/^[0-9a-f]{40}$/.test(candidateSha)) {
+    return { ok: false, problems: [`candidate must be a 40-hex git commit for tree binding, got "${candidateSha}"`], treeSha: null };
+  }
+  const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const headRes = git(['rev-parse', 'HEAD']);
+  if (headRes.status !== 0) return { ok: false, problems: ['cannot resolve HEAD'], treeSha: null };
+  const head = String(headRes.stdout || '').trim();
+  if (head !== candidateSha) {
+    problems.push(`HEAD ${head.slice(0, 8)}… is not candidate ${candidateSha.slice(0, 8)}…`);
+  }
+  const treeRes = git(['rev-parse', `${candidateSha}^{tree}`]);
+  let treeSha = null;
+  if (treeRes.status !== 0) problems.push(`candidate ${candidateSha} does not resolve to a commit tree`);
+  else treeSha = String(treeRes.stdout || '').trim();
+  if (!fs.existsSync(sealPath)) {
+    problems.push(`seal record is absent at ${sealPath} — refusing to bind the lane without the sealed identity`);
+  } else {
+    try {
+      const seal = JSON.parse(fs.readFileSync(sealPath, 'utf8'));
+      if (!seal || typeof seal !== 'object' || Array.isArray(seal)) {
+        problems.push(`seal record is not a JSON object at ${sealPath}`);
+      } else {
+        if (seal.candidateSha !== candidateSha) {
+          problems.push(`candidate ${candidateSha} does not match the sealed candidate ${seal.candidateSha}`);
+        }
+        if (treeSha !== null && seal.treeSha !== treeSha) {
+          problems.push(`sealed treeSha ${seal.treeSha} does not match candidate tree ${treeSha}`);
+        }
+      }
+    } catch (err) {
+      problems.push(`seal record unreadable at ${sealPath}: ${err?.message ?? err}`);
+    }
+  }
+  const diff = git(['diff', '--exit-code', candidateSha, '--', '.', ':!.planning']);
+  if (diff.status !== 0) problems.push(`working tree differs from candidate ${candidateSha} on non-planning paths`);
+  const status = git(['status', '--porcelain', '--untracked-files=normal', '--', '.', ':!.planning']);
+  if (status.status !== 0) problems.push(`git status failed: ${String(status.stderr || '').trim()}`);
+  else if (String(status.stdout || '').trim() !== '') problems.push('untracked or modified files exist outside .planning');
+  const flaggedRes = git(['ls-files', '-v', '--', '.', ':!.planning']);
+  if (flaggedRes.status !== 0) problems.push(`git ls-files failed: ${String(flaggedRes.stderr || '').trim()}`);
+  else {
+    const flagged = String(flaggedRes.stdout || '')
+      .split('\n')
+      .filter(l => l.length > 0 && /^[a-zS]/.test(l));
+    if (flagged.length > 0) {
+      problems.push(`index flags hide worktree drift: ${flagged.slice(0, 5).join(', ')}${flagged.length > 5 ? `, +${flagged.length - 5} more` : ''}`);
+    }
+  }
+  const missing = [];
+  for (const rel of PINNED_INPUTS) {
+    const abs = path.join(root, rel);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) missing.push(rel);
+  }
+  if (missing.length > 0) problems.push(`pinned inputs missing from the worktree: ${missing.join(', ')}`);
+  const pinnedDiff = git(['diff', '--exit-code', candidateSha, '--', ...PINNED_INPUTS]);
+  if (pinnedDiff.status !== 0) problems.push(`pinned inputs differ from candidate ${candidateSha}`);
+  const pinnedStatus = git(['status', '--porcelain', '--untracked-files=normal', '--', ...PINNED_INPUTS]);
+  if (pinnedStatus.status !== 0) problems.push('git status failed for pinned inputs');
+  else if (String(pinnedStatus.stdout || '').trim() !== '') {
+    problems.push(`untracked or modified pinned inputs: ${String(pinnedStatus.stdout).trim().split('\n')[0]}`);
+  }
+  return { ok: problems.length === 0, problems, treeSha };
+}
+
+/* The durable per-slot attestation for wal-02 / flk-04 rows. */
+export function buildLaneTreeAttest(candidateSha, { root = REPO_ROOT, sealPath = sealPathForRoot(root) } = {}) {
+  const identity = laneIdentityProblems(candidateSha, { root, sealPath });
+  if (!identity.ok) throw new Error(`lane identity refused — ${identity.problems.join('; ')}`);
+  const files = {};
+  for (const rel of PINNED_INPUTS) files[rel] = fileDigest(path.join(root, rel));
+  return { candidateHead: candidateSha, treeSha: identity.treeSha, treeClean: true, files };
 }
 
 export function usageText() {
@@ -798,8 +907,27 @@ function sqliteVersion() {
  * slot is green on its first attempt, 1 after the first honest stop
  * (the raw outcome row is retained; remaining slots are never launched —
  * a consumed slot is never relaunched and a red is never retried). */
-async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAbs, slotStart = 1 }) {
+export async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAbs, slotStart = 1, root = REPO_ROOT, sealPath = sealPathForRoot(root) }) {
   const cohortSlug = slugifyCohort(cohort);
+  /* NV3: every lane binds its executed tree to the sealed candidate BEFORE
+   * any slot spawns. HEAD must be the candidate, the worktree clean and the
+   * archived .planning preload pinned — a drifted tree refuses the batch
+   * (exit 1) and emits no green row under a borrowed candidateSha. */
+  let batchAttest = null;
+  if (lane === 'wal-02' || lane === 'flk-04') {
+    try {
+      batchAttest = buildLaneTreeAttest(candidateSha, { root, sealPath });
+    } catch (err) {
+      console.error(`lane-runner: refused — ${err.message}`);
+      return 1;
+    }
+  } else {
+    const identity = laneIdentityProblems(candidateSha, { root, sealPath });
+    if (!identity.ok) {
+      console.error(`lane-runner: refused — lane identity refused — ${identity.problems.join('; ')}`);
+      return 1;
+    }
+  }
   /* CR-02: a missing pre-spawn prerequisite is an exit-1 honest refusal
    * with a named reason — never an unhandled rejection (the module's
    * documented contract is 0 green batch, 1 red/refusal, 2 usage). */
@@ -830,6 +958,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       wall: wall(),
       cohort,
       candidateSha,
+      attest: batchAttest,
       basis: '167 requalification batch (D-13) — 163 argv replayed, reader preload NOT attached',
     };
     if (appendRedacted(rowsAbs, sessionRow) === 1) return 1;
@@ -860,6 +989,18 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     const { argv, env, cohort: usedCohort } = invocation;
     const attemptId = `167-${lane}-slot${slot}-${Date.now()}`;
 
+    /* NV3: re-assert the tree binding per slot (wal-02 / flk-04) so a
+     * mid-batch drift cannot be recorded green under the sealed candidate. */
+    let slotAttest = null;
+    if (lane === 'wal-02' || lane === 'flk-04') {
+      try {
+        slotAttest = buildLaneTreeAttest(candidateSha, { root, sealPath });
+      } catch (err) {
+        console.error(`lane-runner: refused slot ${slot} — ${err.message}`);
+        return 1;
+      }
+    }
+
     /* Intent row before the launch (163/164 vocabularies; the 161 wal
      * vocabulary has no intent kind — its proof rows are self-contained). */
     if (lane === 'flk-04') {
@@ -875,6 +1016,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         wall: wall(),
         cohort: usedCohort,
         candidateSha,
+        attest: slotAttest,
         basis: 'proof intent — the consumed flag lives on the outcome row (one launch, one outcome)',
       };
       if (appendRedacted(rowsAbs, intentRow) === 1) return 1;
@@ -882,7 +1024,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     if (lane === 'flk-06') {
       let attest;
       try {
-        attest = buildFlk06Attest(candidateSha);
+        attest = buildFlk06Attest(candidateSha, { root });
       } catch (err) {
         console.error(`lane-runner: refused slot ${slot} — ${err.message}`);
         return 1;
@@ -906,7 +1048,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     }
 
     console.log(`lane-runner: slot ${slot}/${slots} launching (${lane}, cohort ${usedCohort})`);
-    const r = await executeSlot({ argv, env, slotDir, label: 'attempt' });
+    const r = await executeSlot({ argv, env, slotDir, label: 'attempt', cwd: root });
     const stdout = fs.readFileSync(r.stdoutFile, 'utf8');
     const stderr = fs.readFileSync(r.stderrFile, 'utf8');
     const tap = parseTapSummary(stdout);
@@ -940,6 +1082,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         machine: 'local',
         cohort: `167-requal wal ${usedCohort} ${mode} tx hold0`,
         candidateSha,
+        attest: slotAttest,
         recipe: walRecipe(pgVariant, mode),
         exitCode: slotExit(r),
         signal: r.signal ?? null,
@@ -1002,6 +1145,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         wall: r.startedWall,
         cohort: usedCohort,
         candidateSha,
+        attest: slotAttest,
         exit: {
           code: slotExit(r),
           signal: r.signal,
@@ -1051,7 +1195,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
           .reverse()
           .find(l => l.includes(`"proof-intent"`)) ?? '{}',
       );
-      const attest = intentRow.attest ?? buildFlk06Attest(candidateSha);
+      const attest = intentRow.attest ?? buildFlk06Attest(candidateSha, { root });
       const outcomeRow = {
         kind: 'proof-outcome',
         attemptId,
@@ -1108,7 +1252,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         .reverse()
         .find(l => l.includes(`"proof-intent"`)) ?? '{}',
     );
-    const attest = intentRow.attest ?? buildFlk06Attest(candidateSha);
+    const attest = intentRow.attest ?? buildFlk06Attest(candidateSha, { root });
     const outcomeRow = {
       kind: 'proof-outcome',
       attemptId,
@@ -1172,7 +1316,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
   if (lane === 'flk-06') {
     let loadAttest;
     try {
-      loadAttest = buildFlk06Attest(candidateSha);
+      loadAttest = buildFlk06Attest(candidateSha, { root });
     } catch (err) {
       console.error(`lane-runner: refused flk-06 load-liveness — ${err.message}`);
       return 1;

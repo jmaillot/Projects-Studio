@@ -111,6 +111,37 @@ test('forged reply signature → connection closed, keyed generic, never dispatc
   }
 });
 
+test('F14 verify-before-dispatch: an unsigned reply on a live signed session → protocol violation, never dispatched', async () => {
+  const server = fakeSmb({ unsignedEcho: true });
+  await server.listen();
+  try {
+    const smb = connectSmb(
+      {
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        domain: 'DOMAIN',
+        password: 'projects-studio-secret',
+        share: '\\\\127.0.0.1\\projects-studio',
+      },
+      { commandTimeoutMs: 2000 },
+    );
+    await smb.connect();
+    await assert.rejects(
+      smb.echo(),
+      err => {
+        assert.equal(err.code, 'smbGeneric');
+        assert.equal(err.smbClass, 'generic');
+        return true;
+      },
+      'the unsigned ECHO reply is rejected before dispatch',
+    );
+    await assert.rejects(smb.echo(), 'the socket was closed by the protocol violation');
+  } finally {
+    await server.close();
+  }
+});
+
 test('transport-refused connection → keyed unreachable', async () => {
   const smb = connectSmb({
     host: '127.0.0.1',

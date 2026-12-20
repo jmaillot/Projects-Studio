@@ -49,10 +49,13 @@ test('logged-out boot writes /login?next= from location.pathname before render',
   assert.ok(!mainSource.includes("get('next')"), 'the client must never echo a client-supplied next value');
 });
 
-/* Test 2 (static): finishLogin keeps the full four-clause path-only rule. */
+/* Test 2 (static): finishLogin keeps the full path-only rule, including the
+   NV1 (run-2 audit) control-character rejection — URLSearchParams decodes
+   %09/%0a/%0d into literal control chars a browser strips before parsing
+   //evil.example as protocol-relative. */
 test('finishLogin retains the exact path-only validator rule', () => {
-  const rule = "next.startsWith('/') && !next.startsWith('//') && !next.includes('\\\\') && !next.includes('://')";
-  assert.ok(actionsSource.includes(rule), 'finishLogin must keep the exact four-clause path-only rule: ' + rule);
+  const rule = "next.startsWith('/') && !next.startsWith('//') && !next.includes('\\\\') && !next.includes('://') && !/[\\u0000-\\u001f\\u007f]/.test(next)";
+  assert.ok(actionsSource.includes(rule), 'finishLogin must keep the exact path-only rule incl. NV1 control-char rejection: ' + rule);
   // And it still assigns via location.assign on a valid next.
   const idx = actionsSource.indexOf(rule);
   assert.ok(actionsSource.includes('location.assign(next)', idx), 'a valid next must be followed with a full location.assign navigation');
@@ -60,7 +63,10 @@ test('finishLogin retains the exact path-only validator rule', () => {
 
 /* Test 3 (rule table): the validator predicate mirrored verbatim from the
    source above — deep links pass, every open-redirect shape fails. */
-const PATH_ONLY = next => next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://');
+/* eslint-disable no-control-regex -- NV1: the predicate mirrors the source and rejects C0/DEL control chars by design */
+const PATH_ONLY = next =>
+  next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://') && !/[\u0000-\u001f\u007f]/.test(next);
+/* eslint-enable no-control-regex */
 
 test('deep-link paths pass the path-only validator', () => {
   for (const good of ['/w/acme/task/K-12', '/w/acme/file/abc_123', '/w/acme']) {
@@ -77,6 +83,13 @@ test('open-redirect shapes are rejected by the path-only validator', () => {
     '\\\\evil.example',
     'javascript:alert(1)',
     'https://evil.example/w/acme',
+    /* NV1 (run-2 audit): decoded control characters that collapse the
+       leading-slash defence after browser URL parsing. */
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '/\u0000/evil.example',
+    '/\u007f/evil.example',
   ];
   for (const bad of malicious) {
     assert.ok(!PATH_ONLY(bad), `expected ${bad} to be rejected`);

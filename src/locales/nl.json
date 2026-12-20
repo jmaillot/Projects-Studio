@@ -1861,6 +1861,8 @@
   "err.noWorkspaceReady": "Geen werkruimte beschikbaar",
   "err.bodyTooLarge": "Verzoektekst te groot",
   "err.uploadTooLarge": "Bestand te groot",
+  "err.uploadQuotaExceeded": "Uploadquotum overschreden",
+  "err.uploadQuotaUnavailable": "Uploadquotum niet beschikbaar",
   "err.fileNotFound": "Bestand niet gevonden",
   "err.fileNotOwned": "Dit bestand behoort tot een andere werkruimte",
   "err.invalidLogo": "Upload een png-, jpg- of svg-afbeelding",

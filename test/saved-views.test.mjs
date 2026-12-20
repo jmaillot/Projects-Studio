@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { signup, startServer, withDb } from './helpers/server.mjs';
+import { inviteToken, signup, startServer, withDb } from './helpers/server.mjs';
 import { NAMED_VIEW_BLOB_MAX_BYTES, NAMED_VIEW_KEYS, NAMED_VIEW_MAX, VIEW_BLOB_KEYS } from '../src/core/savedViews.js';
 
 /* IN-02 drift pin (57-04): the view whitelist/cap constants are hand-duplicated
@@ -214,4 +214,99 @@ test('DELETE is membership-gated like GET/PUT — a non-member reads 404', async
   const spoof = await owner.put('/api/me/views', { workspace: ws.id, key: 'tasks', name: 'Spoof', blob: { hidden: [] }, user_id: 'someone-else' });
   assert.equal(spoof.status, 200);
   assert.equal(namedRows().find(r => r.name === 'Spoof').user_id, namedRows().find(r => r.name === 'Work').user_id, 'row attributed to the session user');
+});
+
+/* ------------------- (h) F18: hidden-project scrub on every views read/write ------------------- */
+
+test('F18: saved view blobs are scrubbed of projects the caller can no longer see, on read and write-back', async () => {
+  const bob = (await signup(server.base, { name: 'Bob', email: 'named-views-bob@test.local', password: PASSWORD })).client;
+  assert.ok(bob, 'bob signed up');
+  const inv = await owner.post(`/api/workspaces/${ws.slug}/invites`, { emails: ['named-views-bob@test.local'], role: 'member' });
+  assert.equal(inv.status, 201, `invite bob ${JSON.stringify(inv.data)}`);
+  const token = inviteToken(inv.data.invites[0].url);
+  assert.equal((await bob.post(`/api/invites/${token}/accept`)).status, 200, 'bob accepts');
+
+  const ids = withDb(server.dbPath, db => {
+    const ownerMember = db.prepare('select member_id from memberships where workspace_id = ? and role = ?').get(ws.id, 'owner');
+    const bobMember = db
+      .prepare('select m.member_id from memberships m join users u on u.id = m.user_id where m.workspace_id = ? and u.email = ?')
+      .get(ws.id, 'named-views-bob@test.local');
+    return { ownerMemberId: ownerMember.member_id, bobMemberId: bobMember.member_id };
+  });
+  assert.ok(ids.ownerMemberId && ids.bobMemberId, 'member ids resolved');
+
+  /* Seed a workspace doc with a visible public project and a private project
+     Bob is not on, then store Bob's view rows referring to both. */
+  const docRow = withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(ws.id));
+  const doc = JSON.parse(docRow.doc);
+  doc.data.projects = [
+    { id: 'p_vis', name: 'Visible', private: false, members: [ids.ownerMemberId], lead: ids.ownerMemberId, perms: {}, status: 'active' },
+    { id: 'p_sec', name: 'Secret', private: true, members: [ids.ownerMemberId], lead: ids.ownerMemberId, perms: {}, status: 'active' },
+  ];
+  withDb(server.dbPath, db => {
+    db.prepare('update workspaces set doc = ?, revision = revision + 1 where id = ?').run(JSON.stringify(doc), ws.id);
+    const bobUserId = db.prepare('select id from users where email = ?').get('named-views-bob@test.local').id;
+    const ins = db.prepare('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)');
+    ins.run(ws.id, bobUserId, 'tasks', '', JSON.stringify({ filters: [{ f: 'project', v: ['p_sec', 'p_vis'] }] }), 1);
+    ins.run(ws.id, bobUserId, 'tasks', 'Mixed', JSON.stringify({ filters: [{ f: 'project', v: ['p_sec', 'p_vis'] }] }), 1);
+    ins.run(ws.id, bobUserId, 'p:p_sec', '', JSON.stringify({ filters: [] }), 1);
+  });
+
+  const got = await bob.get(`/api/me/views?workspace=${ws.id}&key=tasks`);
+  assert.equal(got.status, 200, `bob GET ${JSON.stringify(got.data)}`);
+  assert.deepEqual(got.data.views.live, { filters: [{ f: 'project', v: ['p_vis'] }] }, 'live blob scrubbed of the hidden project');
+  assert.deepEqual(got.data.views.named, [{ name: 'Mixed', blob: { filters: [{ f: 'project', v: ['p_vis'] }] } }], 'named blob scrubbed of the hidden project');
+
+  const stored = withDb(server.dbPath, db =>
+    db.prepare("select name, blob from saved_views where workspace_id = ? and key = 'tasks' and name in ('','Mixed') order by name").all(ws.id),
+  );
+  for (const row of stored) {
+    assert.ok(!row.blob.includes('p_sec'), `stored blob (${row.name || 'live'}) rewritten without the hidden project`);
+  }
+
+  const pKey = await bob.get(`/api/me/views?workspace=${ws.id}&key=p:p_sec`);
+  assert.equal(pKey.status, 200);
+  assert.deepEqual(pKey.data.views, { live: null, named: [] }, 'a hidden project view key reads as empty');
+});
+
+/* ------------------- (i) NV4: atomic named-view writes under concurrency ------------------- */
+
+test('NV4: concurrent named-view saves cannot exceed the 20-row quota or duplicate case-insensitively', async () => {
+  const fresh = async email => {
+    const cl = (await signup(server.base, { name: 'NV4', email, password: PASSWORD })).client;
+    const created = await cl.post('/api/workspaces', { name: 'NV4 WS', slug: 'nv4-' + Math.random().toString(36).slice(2, 10) });
+    assert.equal(created.status, 201, `nv4 workspace create ${created.status} ${JSON.stringify(created.data)}`);
+    const row = withDb(server.dbPath, db =>
+      db.prepare('select id, slug from workspaces where slug = ?').get(created.data.workspace?.slug || created.data.slug),
+    );
+    assert.ok(row?.id, 'nv4 workspace row exists');
+    return { cl, ws: row };
+  };
+  const quota = await fresh('nv4-quota@test.local');
+  const puts = await Promise.all(
+    Array.from({ length: NAMED_VIEW_MAX + 5 }, (_, i) =>
+      quota.cl.put('/api/me/views', { workspace: quota.ws.id, key: 'tasks', name: `View ${i}`, blob: { hidden: [] } }),
+    ),
+  );
+  const ok = puts.filter(r => r.status === 200).length;
+  const limited = puts.filter(r => r.status === 413 && r.data?.code === 'viewLimitReached').length;
+  assert.equal(ok, NAMED_VIEW_MAX, `exactly ${NAMED_VIEW_MAX} concurrent named saves commit`);
+  assert.equal(limited, 5, 'the over-quota concurrent saves answer 413 viewLimitReached');
+  const count = withDb(
+    server.dbPath,
+    db => db.prepare("select count(*) as n from saved_views where workspace_id = ? and key = 'tasks' and name != ''").get(quota.ws.id).n,
+  );
+  assert.equal(count, NAMED_VIEW_MAX, 'the stored named-row count holds at the cap');
+
+  const casing = await fresh('nv4-casing@test.local');
+  const race = await Promise.all(
+    ['Work', 'work'].map(name => casing.cl.put('/api/me/views', { workspace: casing.ws.id, key: 'tasks', name, blob: { hidden: [] } })),
+  );
+  const statuses = race.map(r => r.status).sort();
+  assert.deepEqual(statuses, [200, 409], 'one case-insensitive name wins, the other answers 409 viewNameConflict');
+  assert.equal(race.find(r => r.status === 409)?.data?.code, 'viewNameConflict');
+  const rows = withDb(server.dbPath, db =>
+    db.prepare("select name from saved_views where workspace_id = ? and key = 'tasks' and name != ''").all(casing.ws.id),
+  );
+  assert.equal(rows.length, 1, 'a single named row persisted');
 });

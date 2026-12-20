@@ -220,10 +220,10 @@ test('D-72: a recovery code authenticates exactly once and reports the remaining
   );
 });
 
-/* LOW-04 (D-06) end-to-end: a LEGACY unsalted sha256 row still burns through
-   the real login second step — format-tagged discrimination lives at verify
-   time, no boot invalidation sweep. */
-test('D-06: a legacy sha256-seeded recovery row burns successfully via tfa/login', async () => {
+/* F12 (run-2 audit): a LEGACY unsalted sha256 row never authorizes login
+   again, and the boot sweep marks every untouched legacy row used so it
+   leaves the remaining-code count. */
+test('F12: a legacy sha256-seeded recovery row is refused at tfa/login and invalidated on the next boot', async () => {
   const EMAIL = 'legacyburn@test.local';
   // Server B: A's 5-signup IP budget is exactly consumed by the earlier tests.
   await setupTfa(B.base, 'legacyburn');
@@ -244,12 +244,25 @@ test('D-06: a legacy sha256-seeded recovery row burns successfully via tfa/login
 
   const challenge = await pending(B.base, EMAIL);
   const res = await raw(B.base, 'POST', '/api/auth/tfa/login', { code: LEGACY }, challenge);
-  assert.equal(res.status, 200, 'the legacy-format row verifies and burns (D-06)');
-  assert.equal(res.data.recoveryRemaining, 0, 'the single legacy row was the last unused code');
-  assert.ok(hasSessionCookie(res.cookies), 'a session was minted');
+  assert.equal(res.status, 400, 'the legacy unsalted row must never authorize a session');
+  assert.equal(res.data.code, 'invalidTfaCode');
+  assert.equal(hasSessionCookie(res.cookies), false, 'no session minted');
+  withDb(B.dbPath, db => {
+    assert.equal(
+      db.prepare('select used_at from recovery_codes where id = ?').get(`rc-legacy-${id}`).used_at,
+      null,
+      'the refused row was not burned by a failed login',
+    );
+  });
 
-  const reuse = await pending(B.base, EMAIL).then(c => raw(B.base, 'POST', '/api/auth/tfa/login', { code: LEGACY }, c));
-  assert.equal(reuse.status, 400, 'the consumed legacy row is no longer eligible (used_at burned)');
+  // Reboot on the same data dir: the boot sweep invalidates legacy rows.
+  await B.stop();
+  B = await startServer({ dataDir: dirB, env: { MASTER_KEY: 'projects-tfa-suite-key' } });
+  const swept = withDb(B.dbPath, db => db.prepare('select used_at from recovery_codes where id = ?').get(`rc-legacy-${id}`));
+  assert.ok(swept && swept.used_at, 'the boot sweep marks legacy unsalted recovery rows used');
+  const remaining = withDb(B.dbPath, db => db.prepare('select count(*) as c from recovery_codes where user_id = ? and used_at is null').get(id)).c;
+  assert.equal(remaining, 0, 'invalidated rows leave the remaining-code count');
+  assert.match(B.output(), /legacy recovery codes invalidated/i, 'the boot log reports the invalidation');
 });
 
 test('D-66: three wrong codes kill the challenge; the next attempt must restart from the password', async () => {

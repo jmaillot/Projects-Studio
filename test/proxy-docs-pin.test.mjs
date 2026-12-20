@@ -33,6 +33,9 @@ test('.env.example pins TRUST_PROXY=false and TRUST_PROXY_HOPS=1', () => {
   assert.match(envText, /integer from\s+1 to 10/, 'the accepted integer range 1 to 10 is documented');
   assert.match(envText, /higher than the (?:real )?number of (?:actually )?appending proxies/i, 'the over-count spoofing hazard is documented');
   assert.match(env, /TRUST_PROXY_HOPS[^]*refuses? to boot/, 'the hops comment must state the boot refusal on values outside the range');
+  assert.match(env, /^TRUST_PROXY_IPS=$/m, 'the TRUST_PROXY_IPS line (empty = loopback only) must be present');
+  assert.match(env, /Socket-peer allowlist[^]*loopback only/, 'the peer allowlist comment must state the loopback-only default');
+  assert.match(env, /Socket-peer allowlist[^]*refuses? to boot/, 'the peer allowlist comment must state the boot refusal');
 });
 
 test('docs/DEPLOY.md documents the compose opt-in default and hop-aware identity', () => {
@@ -41,6 +44,8 @@ test('docs/DEPLOY.md documents the compose opt-in default and hop-aware identity
   assert.ok(deploy.includes('net.isIP'), 'the IP-literal validation is documented');
   assert.ok(deploy.includes('TRUST_PROXY_HOPS'), 'the hops variable is documented');
   assert.ok(!deploy.includes('${TRUST_PROXY:-true}'), 'the historic default-true compose interpolation literal must be gone');
+  assert.match(deploy, /^TRUST_PROXY_IPS=$/m, 'the sample env block must carry TRUST_PROXY_IPS=');
+  assert.ok(deploy.includes('TRUST_PROXY_IPS'), 'the socket-peer allowlist is documented in DEPLOY.md');
 });
 
 test('wiki proxy pages pin the Nginx X-Forwarded-For directive and opt-in default (EN + FR)', () => {
@@ -48,6 +53,7 @@ test('wiki proxy pages pin the Nginx X-Forwarded-For directive and opt-in defaul
     const page = read(`docs/wiki/${lang}/deploy-proxy-dns.md`);
     assert.ok(page.includes('proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;'), `${lang}: the Nginx snippet must append X-Forwarded-For`);
     assert.ok(page.includes('TRUST_PROXY_HOPS'), `${lang}: the hops variable is documented`);
+    assert.ok(page.includes('TRUST_PROXY_IPS'), `${lang}: the socket-peer allowlist variable is documented`);
   }
   const en = read('docs/wiki/en/deploy-proxy-dns.md');
   const fr = read('docs/wiki/fr/deploy-proxy-dns.md');
@@ -64,9 +70,11 @@ test('wiki quickstart and troubleshooting pages pin TRUST_PROXY_HOPS and the opt
     const quickstart = read(`docs/wiki/${lang}/deploy-quickstart.md`);
     assert.ok(quickstart.includes('TRUST_PROXY_HOPS'), `${lang} quickstart: the hops variable is documented`);
     assert.match(quickstart, /^TRUST_PROXY_HOPS=1$/m, `${lang} quickstart: the TRUST_PROXY_HOPS=1 line must be present`);
+    assert.match(quickstart, /^TRUST_PROXY_IPS=$/m, `${lang} quickstart: the TRUST_PROXY_IPS= line must be present`);
 
     const limits = read(`docs/wiki/${lang}/deploy-troubleshooting-limits.md`);
     assert.ok(limits.includes('TRUST_PROXY_HOPS'), `${lang} troubleshooting: the hops variable is documented`);
+    assert.ok(limits.includes('TRUST_PROXY_IPS'), `${lang} troubleshooting: the peer allowlist variable is documented`);
   }
   const enLimits = read('docs/wiki/en/deploy-troubleshooting-limits.md');
   const frLimits = read('docs/wiki/fr/deploy-troubleshooting-limits.md');

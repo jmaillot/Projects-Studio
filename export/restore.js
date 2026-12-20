@@ -536,6 +536,36 @@ function contained(realPath, rootReal) {
   return realPath === rootReal || realPath.startsWith(rootReal + path.sep);
 }
 
+/* F2 (run-2 audit export/restore.js:removedBlobUnlink.path-traversal):
+   stored-doc blob ids are untrusted input — a removed blob is unlinked
+   ONLY when the id is a flat 1-64 char [A-Za-z0-9_-] uid AND the resolved
+   parent directory stays contained in the blob root. Anything else is
+   skipped, never joined into a filesystem path. */
+const REMOVED_BLOB_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function unlinkRemovedBlob(dir, id) {
+  if (typeof id !== 'string' || !REMOVED_BLOB_ID_RE.test(id)) return false;
+  let rootReal;
+  try {
+    rootReal = fs.realpathSync(dir);
+  } catch {
+    return false;
+  }
+  const target = path.join(dir, id);
+  let parentReal;
+  try {
+    parentReal = fs.realpathSync(path.dirname(target));
+  } catch {
+    return false;
+  }
+  if (!contained(parentReal, rootReal)) return false;
+  try {
+    fs.unlinkSync(target);
+    return true;
+  } catch {
+    return false; // ENOENT-tolerant
+  }
+}
+
 function rmStaging(dir) {
   try {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -1856,15 +1886,20 @@ async function overwriteProjectFragment(env) {
   let removedIds;
   try {
     const stagedFiles = [];
+    /* F4: the admissible blob set is derived from the archive document
+       fragment being restored — an unflagged manifest row whose id the
+       fragment does not reference is ignored (never swapped). */
+    const admissibleIds = new Set(files.map(f => f.id));
     for (const row of arr(manifest.files)) {
       const shape = blobRowShape(row);
       if (isFlaggedRow(row)) continue;
+      if (!admissibleIds.has(shape.id)) continue;
       stagedFiles.push({ row, shape });
     }
     const newIds = new Set(stagedFiles.map(({ shape }) => shape.id));
     const oldIds = new Set(
       arr(stored.files)
-        .filter(f => f && typeof f.id === 'string' && (f.project === targetProjectId || deadTasks.has(f.task)))
+        .filter(f => f && typeof f.id === 'string' && REMOVED_BLOB_ID_RE.test(f.id) && (f.project === targetProjectId || deadTasks.has(f.task)))
         .map(f => f.id),
     );
     removedIds = [...oldIds].filter(id => !newIds.has(id));
@@ -1950,18 +1985,11 @@ async function overwriteProjectFragment(env) {
     return failWith(err);
   }
 
-  /* POST-commit: compensating unlink of removed blobs (ENOENT-tolerant). */
+  /* POST-commit: compensating unlink of removed blobs (ENOENT-tolerant,
+     F2 contained + flat-id validated). */
   for (const id of removedIds) {
-    try {
-      fs.unlinkSync(path.join(dirs.filesDir, id));
-    } catch {
-      /* ENOENT-tolerant */
-    }
-    try {
-      fs.unlinkSync(path.join(dirs.logosDir, id));
-    } catch {
-      /* ENOENT-tolerant */
-    }
+    unlinkRemovedBlob(dirs.filesDir, id);
+    unlinkRemovedBlob(dirs.logosDir, id);
   }
   sweepSwap(); // the swap dir is spent
 
@@ -2442,9 +2470,15 @@ export async function restoreOverwriteUnit(opts = {}) {
        dest are derived ONLY from the validated { prefix, id } — never
        from row.path, row.logo or String(row.id) (T-180-01/03/05). */
     const stagedFiles = [];
+    /* F4: only blobs the restored archive document actually references
+       are admitted to the swap plan; unreferenced manifest extras are
+       ignored (blobRowShape still runs on EVERY row first). */
+    const logoRef = typeof nextData.logo === 'string' && nextData.logo ? nextData.logo : typeof data.logo === 'object' ? data.logo?.file : null;
+    const admissibleIds = new Set([...files.map(f => f.id), ...(typeof logoRef === 'string' && logoRef ? [logoRef] : [])]);
     for (const row of arr(manifest.files)) {
       const shape = blobRowShape(row);
       if (isFlaggedRow(row)) continue;
+      if (!admissibleIds.has(shape.id)) continue;
       stagedFiles.push({ row, shape });
     }
     const newIds = new Set(stagedFiles.map(({ shape }) => shape.id));
@@ -2468,10 +2502,10 @@ export async function restoreOverwriteUnit(opts = {}) {
     const oldData = docData(targetRow);
     const oldFileIds = new Set(
       arr(oldData.files)
-        .filter(f => f && typeof f.id === 'string')
+        .filter(f => f && typeof f.id === 'string' && REMOVED_BLOB_ID_RE.test(f.id))
         .map(f => f.id),
     );
-    const oldLogo = typeof oldData.logo === 'string' && oldData.logo ? oldData.logo : null;
+    const oldLogo = typeof oldData.logo === 'string' && oldData.logo && REMOVED_BLOB_ID_RE.test(oldData.logo) ? oldData.logo : null;
     const oldIds = new Set([...oldFileIds, ...(oldLogo ? [oldLogo] : [])]);
     /* Removals: precise dest resolution — the logo id lands in logosDir,
        every other id in filesDir (an id shared between a file and the
@@ -2603,14 +2637,9 @@ export async function restoreOverwriteUnit(opts = {}) {
     }
 
     /* POST-commit: compensating unlink of removed blobs (doc-PUT idiom,
-       ENOENT-tolerant) — the DB no longer references them. */
-    for (const id of removedIds) {
-      try {
-        fs.unlinkSync(path.join(removedDest(id), id));
-      } catch {
-        /* ENOENT-tolerant */
-      }
-    }
+       ENOENT-tolerant, F2 contained + flat-id validated) — the DB no
+       longer references them. */
+    for (const id of removedIds) unlinkRemovedBlob(removedDest(id), id);
 
     /* Skip report (D-89-7/OQ4): operational-classified tables ride the
        manifest classifications verbatim. */
@@ -3283,8 +3312,8 @@ export async function restoreInstanceUnit(opts = {}) {
     const oldLogoIds = new Set();
     for (const row of liveWsRows) {
       const d = docData(row);
-      for (const f of arr(d.files)) if (f && typeof f.id === 'string') oldFileIds.add(f.id);
-      if (typeof d.logo === 'string' && d.logo) oldLogoIds.add(d.logo);
+      for (const f of arr(d.files)) if (f && typeof f.id === 'string' && REMOVED_BLOB_ID_RE.test(f.id)) oldFileIds.add(f.id);
+      if (typeof d.logo === 'string' && d.logo && REMOVED_BLOB_ID_RE.test(d.logo)) oldLogoIds.add(d.logo);
     }
     const removedIds = [...new Set([...oldFileIds, ...oldLogoIds])].filter(id => !newIds.has(id));
     const removedDest = id => (oldLogoIds.has(id) && !oldFileIds.has(id) ? dirs.logosDir : dirs.filesDir);
@@ -3426,13 +3455,7 @@ export async function restoreInstanceUnit(opts = {}) {
        then the side effect: removed blobs unlink (ENOENT-tolerant), and
        the D-89-25 GLOBAL session revocation (every session, including the
        initiator's — the re-login wall IS the notification, D-89-28). */
-    for (const id of removedIds) {
-      try {
-        fs.unlinkSync(path.join(removedDest(id), id));
-      } catch {
-        /* ENOENT-tolerant */
-      }
-    }
+    for (const id of removedIds) unlinkRemovedBlob(removedDest(id), id);
     await dbRun('delete from sessions', []);
 
     /* Skip report (D-89-7/OQ4): operational tables ride the manifest

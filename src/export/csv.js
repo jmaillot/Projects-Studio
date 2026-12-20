@@ -11,7 +11,7 @@
 const BOM = '\uFEFF';
 /* Any value starting with a formula character gets a leading apostrophe so
    Excel / LibreOffice / Sheets never evaluate it (T-54-03). */
-const RISKY = /^[=+\-@]/;
+const RISKY = /^[=+\-@\t\r\n]/;
 const SEP = ';';
 /* Quote a value that carries the separator, a quote or a newline. */
 const QUOTABLE = /[";\r\n,]/;

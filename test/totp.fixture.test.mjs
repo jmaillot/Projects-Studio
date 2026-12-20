@@ -142,9 +142,9 @@ test('buildOtpauthUri survives hostile emails (Pitfall 5)', () => {
   assert.ok(uri.includes('secret=SECRETABC'));
 });
 
-test('generateRecoveryCode: xxxx-xxxx lowercase hex (D-51)', () => {
+test('generateRecoveryCode: 128-bit lowercase hex grouped in fours (D-51, F12)', () => {
   for (let i = 0; i < 50; i++) {
-    assert.match(generateRecoveryCode(), /^[0-9a-f]{4}-[0-9a-f]{4}$/);
+    assert.match(generateRecoveryCode(), /^[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/);
   }
 });
 

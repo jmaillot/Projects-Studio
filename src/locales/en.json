@@ -1861,6 +1861,8 @@
   "err.noWorkspaceReady": "No workspace available",
   "err.bodyTooLarge": "Request body too large",
   "err.uploadTooLarge": "File too large",
+  "err.uploadQuotaExceeded": "Upload quota exceeded",
+  "err.uploadQuotaUnavailable": "Upload quota unavailable",
   "err.fileNotFound": "File not found",
   "err.fileNotOwned": "This file belongs to another workspace",
   "err.invalidLogo": "Upload a png, jpg or svg image",

@@ -101,7 +101,8 @@ docker compose exec projects node -e \
   `TRUST_PROXY_HOPS` (default `1`) must match the number of proxies appending
   `X-Forwarded-For` in front of the container; the app resolves the client address
   from the right of that chain and falls back to the socket peer when the chain is
-  short or invalid.
+  short or invalid. `TRUST_PROXY_IPS` (comma-separated IPs/CIDRs, empty = loopback
+  only) additionally gates which socket peers may supply forwarded headers.
 - **Rate limiting** is in memory and resets when the container restarts.
 - **File uploads are real.** Uploaded binaries are stored on disk under `DATA_DIR/files/`,
   capped by `MAX_UPLOAD_MB`; deleting a file record removes the binary in the same

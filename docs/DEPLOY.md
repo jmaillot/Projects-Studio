@@ -214,6 +214,10 @@ TRUST_PROXY=true
 # (default 1; set to the number of proxies that append; integer 1-10, any
 # other value refuses to boot). See the note below the block.
 TRUST_PROXY_HOPS=1
+# Socket peers allowed to supply X-Forwarded-* (comma-separated IPs/CIDRs).
+# Empty = loopback only; behind the bundled Docker network set the Traefik
+# container IP/subnet (e.g. 172.18.0.2 or 172.18.0.0/16). See the note below.
+TRUST_PROXY_IPS=
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
 ```
@@ -313,6 +317,19 @@ client-supplied value and the per-IP throttles can be evaded. Under-counting
 (e.g. `1` behind two proxies) is safe — it resolves to the nearer proxy's
 address, a shared budget. The proxy must overwrite `X-Forwarded-Host` and
 `X-Forwarded-Proto` (not append them) — the app reads their first value.
+
+Forwarded headers are additionally gated on the socket peer: even with
+`TRUST_PROXY=true`, `X-Forwarded-*` is honoured only when the request's peer
+address is on the `TRUST_PROXY_IPS` allowlist (comma-separated IP literals or
+CIDRs, IPv4/IPv6). Unset or empty means loopback only (`127.0.0.0/8`, `::1/128`).
+On the bundled Docker `traefik` network the peer is the Traefik container
+address, not loopback, so list its container IP/subnet in `TRUST_PROXY_IPS`
+(e.g. `172.18.0.2` or `172.18.0.0/16`); requests from any other peer on that
+shared external network are treated as direct and their forwarded headers are
+ignored, closing the co-attached-container spoof. Any invalid entry refuses to
+boot with an error naming the variable. Where possible, attach the app and
+Traefik to a private Docker network shared only between them instead of the
+shared external `traefik` network.
 
 `MAX_BODY_BYTES=8388608` (8 MiB, the default) caps the size of a JSON request body — one whole
 workspace document is saved at a time. Raise it only if a workspace legitimately grows past

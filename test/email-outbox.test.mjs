@@ -92,6 +92,29 @@ const trigger = (payload = {}, srv = server) =>
     body: JSON.stringify(payload),
   }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
 
+/* F6 (run-2 audit): delivery now revalidates the recipient's current
+   workspace membership before sending. Synthetic outbox fixtures name a
+   fake recipient, so register it as a real member of the workspace. */
+function ensureWsMember(email) {
+  withDb(server.dbPath, db => {
+    const existing = db.prepare('select id from users where email = ? collate nocase').get(email);
+    if (existing) {
+      const mem = db.prepare('select 1 from memberships where workspace_id = ? and user_id = ?').get(ws.id, existing.id);
+      if (!mem)
+        db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(
+          ws.id,
+          existing.id,
+          'member',
+          `m-${existing.id.slice(0, 8)}`,
+        );
+      return;
+    }
+    const id = `u-${crypto.randomUUID()}`;
+    db.prepare('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)').run(id, email, email, 'x', Date.now());
+    db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(ws.id, id, 'member', `m-${id.slice(0, 8)}`);
+  });
+}
+
 function insertEmail(id, over = {}) {
   const row = {
     wsId: ws.id,
@@ -105,6 +128,7 @@ function insertEmail(id, over = {}) {
     createdAt: NOW,
     ...over,
   };
+  if (row.wsId === ws.id) ensureWsMember(row.recipient);
   withDb(server.dbPath, db =>
     db
       .prepare(

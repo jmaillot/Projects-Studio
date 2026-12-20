@@ -93,7 +93,7 @@ test('REGEN-01/REGEN-02: password + live TOTP regenerates 10 hashed codes atomic
   assert.equal(body.ok, true);
   assert.equal(body.recoveryCodes.length, 10);
   for (const code of body.recoveryCodes) {
-    assert.match(code, /^[0-9a-f]{4}-[0-9a-f]{4}$/, 'D-51: lowercase hex xxxx-xxxx');
+    assert.match(code, /^[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/, 'D-51/F12: 128-bit lowercase hex grouped in fours');
   }
   assert.equal(new Set(body.recoveryCodes).size, 10, 'codes are distinct');
 

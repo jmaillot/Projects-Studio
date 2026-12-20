@@ -109,6 +109,9 @@ docker compose exec projects node -e \
   correspondre au nombre de proxies qui ajoutent `X-Forwarded-For` devant le
   conteneur ; l’application résout l’adresse du client depuis la droite de cette
   chaîne et replie sur le pair de la socket quand la chaîne est courte ou invalide.
+  `TRUST_PROXY_IPS` (IP/CIDR séparés par des virgules, vide = boucle locale
+  uniquement) filtre en plus les pairs de socket autorisés à fournir les en-têtes
+  transférés.
 - **La limitation de débit** est en mémoire et réinitialisée au redémarrage du
   conteneur.
 - **Les téléversements de fichiers sont réels.** Les binaires téléversés sont stockés

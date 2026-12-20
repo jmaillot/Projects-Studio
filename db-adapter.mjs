@@ -416,6 +416,15 @@ export const SQLITE_SCHEMA = `
     claimed_until    integer
   );
   create index if not exists email_outbox_due on email_outbox(status, next_attempt_at);
+  create table if not exists upload_usage (
+    id           text primary key,
+    workspace_id text not null references workspaces(id) on delete cascade,
+    user_id      text not null references users(id) on delete cascade,
+    bytes        integer not null default 0,
+    created_at   integer not null
+  );
+  create index if not exists upload_usage_ws_user on upload_usage(workspace_id, user_id);
+  create index if not exists upload_usage_created on upload_usage(created_at);
   /* GROUP-MAPPING (Phase 80, GM-01): mirrors server.js SCHEMA verbatim.
      workspace_id has NO on-delete-cascade on purpose (D-82-6 — dead
      mappings survive workspace deletion); role CHECK is the locked 3-token

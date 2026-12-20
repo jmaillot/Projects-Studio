@@ -71,6 +71,45 @@ before(async () => {
     'lg1',
   );
   await seedWorkspace('ws2', [{ id: 'f3', project: 'p9', name: 'c.txt', ext: 'txt' }], 'lg2');
+  /* F1 regression fixture: two tenants with rows in every scoped DATA table. */
+  await db.run('insert into users (id, email, name, password_hash, member_id, created_at) values (?,?,?,?,?,?)', [
+    'u1',
+    'u1@test.local',
+    'User 1',
+    'x',
+    'm1',
+    NOW,
+  ]);
+  await db.run('insert into users (id, email, name, password_hash, member_id, created_at) values (?,?,?,?,?,?)', [
+    'u2',
+    'u2@test.local',
+    'User 2',
+    'x',
+    'm2',
+    NOW,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws1', 'u1', 'owner', 'm1', null]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws2', 'u2', 'owner', 'm2', null]);
+  await db.run('insert into team_members (workspace_id, team_id, member_id, user_id, provenance) values (?,?,?,?,?)', ['ws1', 't1', 'm1', 'u1', null]);
+  await db.run('insert into team_members (workspace_id, team_id, member_id, user_id, provenance) values (?,?,?,?,?)', ['ws2', 't2', 'm2', 'u2', null]);
+  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
+    'hash_ws1',
+    'invitee-ws1@test.local',
+    'member',
+    'ws1',
+    'u1',
+    NOW,
+    NOW + 100000,
+  ]);
+  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
+    'hash_ws2',
+    'invitee-ws2@test.local',
+    'member',
+    'ws2',
+    'u2',
+    NOW,
+    NOW + 100000,
+  ]);
 });
 
 after(async () => {
@@ -150,6 +189,58 @@ test('project-scope export round-trips through host tar with manifest.json as en
     // D-15: staging cleaned
     // D-15: staging cleaned — no run dirs left under the staging root
     assert.equal(fs.readdirSync(path.join(backup.backupsRoot(), '.backup-staging')).filter(d => d.startsWith('backup-')).length, 0);
+  })();
+});
+
+/* ---- F1 (run-2 audit): scoped archive DATA tables carry only the scope's
+   own rows — no foreign-tenant workspaces/memberships/team_members/invites. */
+test('F1: workspace and project scope archives exclude foreign-tenant data-table rows', () => {
+  return (async () => {
+    for (const scope of [
+      { kind: 'workspace', id: 'ws1' },
+      { kind: 'project', id: 'p1' },
+    ]) {
+      const run = await backup.runExport(scope);
+      assert.equal(run.ok, true, `runExport(${scope.kind}) failed: ${run.error}`);
+      const into = path.join(DATA_DIR, '..', `projects-studio-backup-extract-f1-${crypto.randomUUID()}`);
+      extractArchive(archivePath(run), into);
+      try {
+        const readNdjson = name =>
+          fs
+            .readFileSync(path.join(into, `${name}.ndjson`), 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map(l => JSON.parse(l));
+        const wss = readNdjson('workspaces');
+        assert.deepEqual(
+          wss.map(r => r.id),
+          ['ws1'],
+          `${scope.kind}: only own workspace row`,
+        );
+        const mems = readNdjson('memberships');
+        assert.ok(
+          mems.every(r => r.workspace_id === 'ws1'),
+          `${scope.kind}: memberships scoped to ws1`,
+        );
+        assert.ok(mems.some(r => r.user_id === 'u1'));
+        const tms = readNdjson('team_members');
+        assert.ok(
+          tms.every(r => r.workspace_id === 'ws1'),
+          `${scope.kind}: team_members scoped to ws1`,
+        );
+        const invs = readNdjson('invites');
+        assert.ok(
+          invs.every(r => r.workspace_id === 'ws1'),
+          `${scope.kind}: invites scoped to ws1`,
+        );
+        assert.ok(
+          invs.every(r => r.email !== 'invitee-ws2@test.local'),
+          `${scope.kind}: no foreign invitee email`,
+        );
+      } finally {
+        fs.rmSync(into, { recursive: true, force: true });
+      }
+    }
   })();
 });
 

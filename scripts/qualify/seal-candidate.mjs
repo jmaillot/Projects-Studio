@@ -60,7 +60,7 @@ export const PINNED_INPUTS = Object.freeze([
   'test/restore-overwrite.test.mjs',
   'test/upload.test.mjs',
   'test/wal-visibility-trace.test.mjs',
-  '.planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs',
+  '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs',
   'scripts/qualify/lane-runner.mjs',
 ]);
 

@@ -73,7 +73,7 @@ import {
 } from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
 import { passTokenOk } from './pass-token.mjs';
-import { ORPHAN_GRACE_MS, collectReferencedFileIds, sweepOrphanFiles, purgeWorkspaceFiles } from './file-retention.mjs';
+import { ORPHAN_GRACE_MS, collectReferencedFileIds, sweepOrphanFiles, purgeWorkspaceFiles, measureTaggedUploads } from './file-retention.mjs';
 import { createMcp, generateApiKey, API_KEY_DAYS, API_KEY_MAX_PER_USER, validKeyDays, validKeyScope } from './mcp.js';
 import { registerCatalogue, tFor } from './src/core/i18n.js';
 /* Phase 65 (65-01): the subtask-tree normalize/heal pass — one DOM-free
@@ -264,6 +264,52 @@ const TRUST_PROXY_HOPS =
     : /^\d+$/.test(_TRUST_PROXY_HOPS_RAW) && Number(_TRUST_PROXY_HOPS_RAW) >= 1 && Number(_TRUST_PROXY_HOPS_RAW) <= 10
       ? Number(_TRUST_PROXY_HOPS_RAW)
       : null;
+/* NV2 (run-2 audit docker-compose traefik shared-network spoof): the socket
+   peer of a request must be on the trusted-proxy allowlist before ANY
+   X-Forwarded-* header is honoured, even under TRUST_PROXY=true. The list is
+   comma-separated IP literals or CIDR prefixes (IPv4/IPv6). Unset/empty means
+   loopback only (127.0.0.0/8, ::1/128) — a co-attached container on the shared
+   external traefik network (a non-loopback peer) cannot spoof forwarded
+   identity unless the operator explicitly lists Traefik's address/subnet in
+   TRUST_PROXY_IPS in .env. Invalid entries refuse to boot below. */
+const _TRUST_PROXY_IPS_RAW = String(process.env.TRUST_PROXY_IPS ?? '').trim();
+function parseTrustedProxyEntries(raw) {
+  if (raw === '') {
+    return [
+      { addr: '127.0.0.1', prefix: 8, family: 'ipv4' },
+      { addr: '::1', prefix: 128, family: 'ipv6' },
+    ];
+  }
+  const tokens = raw.split(',').map(t => t.trim());
+  if (!tokens.length || tokens.some(t => !t)) return null;
+  const out = [];
+  for (const tok of tokens) {
+    const parts = tok.split('/');
+    if (parts.length > 2) return null;
+    const addr = parts[0];
+    const fam = net.isIP(addr);
+    if (!fam) return null;
+    const max = fam === 4 ? 32 : 128;
+    let prefix = max;
+    if (parts.length === 2) {
+      if (!/^\d+$/.test(parts[1])) return null;
+      prefix = Number(parts[1]);
+      if (prefix < 0 || prefix > max) return null;
+    }
+    out.push({ addr, prefix, family: fam === 4 ? 'ipv4' : 'ipv6' });
+  }
+  return out;
+}
+const TRUST_PROXY_ENTRIES = parseTrustedProxyEntries(_TRUST_PROXY_IPS_RAW);
+const TRUST_PROXY_ALLOWLIST = (() => {
+  if (!TRUST_PROXY_ENTRIES) return null;
+  const list = new net.BlockList();
+  for (const e of TRUST_PROXY_ENTRIES) {
+    if (e.prefix === (e.family === 'ipv4' ? 32 : 128)) list.addAddress(e.addr, e.family);
+    else list.addSubnet(e.addr, e.prefix, e.family);
+  }
+  return list;
+})();
 
 /* Phase 88 (D-88-11/13): the S3 destination env pair — boot-frozen like
    WORKSPACE_CREATION/MAILER. Read ONCE here; no process.env reads after boot.
@@ -361,6 +407,12 @@ if (TRUST_PROXY_HOPS === null) {
   logError(`TRUST_PROXY_HOPS: invalid value ${JSON.stringify(_TRUST_PROXY_HOPS_RAW)} — must be an integer from 1 to 10 (unset or empty defaults to 1)`);
   process.exit(1);
 }
+if (TRUST_PROXY_ALLOWLIST === null) {
+  logError(
+    `TRUST_PROXY_IPS: invalid value ${JSON.stringify(_TRUST_PROXY_IPS_RAW)} — must be a comma-separated list of IP literals or CIDRs (unset or empty defaults to loopback only: 127.0.0.0/8, ::1/128)`,
+  );
+  process.exit(1);
+}
 
 /* ---------------------- domain admission (Phase 75) --------------------- */
 /* DOM-01/DOM-02/DOM-07: the shared canonicalizing domain machinery lives in
@@ -406,6 +458,18 @@ const unsubscribeHmacKey = () => (MASTER_KEY ? crypto.createHash('sha256').updat
 const MAX_BODY = Number(process.env.MAX_BODY_BYTES || 8 * 1024 * 1024);
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 25);
 const MAX_UPLOAD = MAX_UPLOAD_MB * 1024 * 1024;
+/* F9 (run-2 audit): aggregate upload quotas — per workspace (filesystem tag
+   scan) and per member (upload_usage rows), both count and bytes, operator
+   configurable. Per-file MAX_UPLOAD stays the inner bound. */
+const UPLOAD_WS_QUOTA_MB = Number(process.env.UPLOAD_QUOTA_MB || 512);
+const UPLOAD_MEMBER_QUOTA_MB = Number(process.env.UPLOAD_MEMBER_QUOTA_MB || 128);
+const UPLOAD_WS_MAX_FILES = Math.max(1, Math.floor(Number(process.env.UPLOAD_MAX_FILES || 1000)));
+const UPLOAD_MEMBER_MAX_FILES = Math.max(1, Math.floor(Number(process.env.UPLOAD_MEMBER_MAX_FILES || 250)));
+const UPLOAD_WS_QUOTA_BYTES = Math.max(1, Math.floor((Number.isFinite(UPLOAD_WS_QUOTA_MB) && UPLOAD_WS_QUOTA_MB > 0 ? UPLOAD_WS_QUOTA_MB : 512) * 1024 * 1024));
+const UPLOAD_MEMBER_QUOTA_BYTES = Math.max(
+  1,
+  Math.floor((Number.isFinite(UPLOAD_MEMBER_QUOTA_MB) && UPLOAD_MEMBER_QUOTA_MB > 0 ? UPLOAD_MEMBER_QUOTA_MB : 128) * 1024 * 1024),
+);
 /* UAT 2026-11-27 (owner): backup-archive uploads (restore from a downloaded
    archive) ride their OWN cap — archives dwarf ordinary file uploads. */
 const MAX_BACKUP_UPLOAD_MB = Number(process.env.BACKUP_UPLOAD_MB || 2048);
@@ -878,6 +942,15 @@ const SCHEMA = `
     claimed_until    integer
   );
   create index if not exists email_outbox_due on email_outbox(status, next_attempt_at);
+  create table if not exists upload_usage (
+    id           text primary key,
+    workspace_id text not null references workspaces(id) on delete cascade,
+    user_id      text not null references users(id) on delete cascade,
+    bytes        integer not null default 0,
+    created_at   integer not null
+  );
+  create index if not exists upload_usage_ws_user on upload_usage(workspace_id, user_id);
+  create index if not exists upload_usage_created on upload_usage(created_at);
   /* GROUP-MAPPING (Phase 80, GM-01): operator-managed Entra group → workspace
      role grants. The workspace reference deliberately OMITS on delete
      cascade (D-82-6): a deleted workspace must leave the mapping row behind
@@ -1372,7 +1445,11 @@ const uid = () => crypto.randomUUID();
 const uploadTag = wsId => sha256(String(wsId)).slice(0, 16);
 const UPLOAD_ID_RE = /^([0-9a-f]{16})_[0-9a-f-]{36}$/;
 function uploadOwnedBy(wsId, id) {
-  if (typeof id !== 'string') return false;
+  /* F2 (run-2 audit): every stored-doc blob id must obey the flat
+     1-64 char [A-Za-z0-9_-] contract before it can ever be joined into a
+     filesystem path — traversal-shaped ids are refused, never treated as
+     legacy. Legitimate unprefixed/legacy ids still pass the flat check. */
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return false;
   const m = UPLOAD_ID_RE.exec(id);
   if (!m) return true; // unprefixed/legacy ids are unbound-but-accepted
   return m[1] === uploadTag(wsId);
@@ -2508,12 +2585,26 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
     for (const m of Array.isArray(stored?.data?.members) ? stored.data.members : []) {
       if (m?.id && (m.role === 'Guest' || m.role === 'viewer')) viewerIds02.add(m.id);
     }
-    const scopeOf02 = list => {
+    /* F11 (run-2 audit server.js:wsMemberTeamsMatch.guest-scope-team-bypass):
+       the doc-PUT scope calculator counts BOTH direct p.members entries and
+       live team links (p.teams ∩ the viewer's team_members rows) — the two
+       terms canSeeProject grants on — so a manager linking a team to another
+       private project cannot silently over-scope a guest. Teams are resolved
+       from the authority rows once; team_members never changes in a doc PUT. */
+    const teamsByViewer02 = new Map();
+    for (const mid of viewerIds02) {
+      teamsByViewer02.set(mid, wsId ? await teamsOfMember(wsId, mid, null) : []);
+    }
+    const scopeOf02 = (list, teamsByViewer = teamsByViewer02) => {
       const map = new Map();
       for (const p of list || []) {
-        if (!p?.id || !Array.isArray(p.members)) continue;
-        for (const mid of p.members) {
-          if (!viewerIds02.has(mid)) continue;
+        if (!p?.id) continue;
+        const pMembers = Array.isArray(p.members) ? p.members : [];
+        const pTeams = Array.isArray(p.teams) ? p.teams : [];
+        for (const mid of viewerIds02) {
+          const direct = pMembers.includes(mid);
+          const viaTeam = pTeams.length > 0 && (teamsByViewer.get(mid) || []).some(t => pTeams.includes(t));
+          if (!direct && !viaTeam) continue;
           if (!map.has(mid)) map.set(mid, new Set());
           map.get(mid).add(p.id);
         }
@@ -2605,6 +2696,15 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
               const row = nextData.projects[idx];
               const clone = { ...row, members: Array.isArray(row.members) ? [...row.members] : [] };
               clone.members = clone.members.filter(x => x !== mid);
+              /* F11: new access may also come from a team link (a manager
+                 linking a team to a project). Revert the links granting this
+                 viewer access — surgical: only teams the viewer belongs to. */
+              const guestTeams = teamsByViewer02.get(mid) || [];
+              const rowTeams = Array.isArray(row.teams) ? row.teams : [];
+              const offending = rowTeams.filter(t => guestTeams.includes(t));
+              if (offending.length && Array.isArray(row.teams)) {
+                clone.teams = rowTeams.filter(t => !offending.includes(t));
+              }
               nextData.projects[idx] = clone;
               mutated = true;
             }
@@ -2665,6 +2765,45 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
     }
   }
   nextData.projOrder = mergeIds(storedData.projOrder, nextData.projOrder, hiddenProjects);
+  /* ===================================================================
+     F5 (run-2 audit server.js:mergeClientDoc.project-deletion-without-
+     manager-gate): deleting a stored project through the document sync
+     requires manager authority over that stored project (owner/admin or
+     project lead via canManageProject) — the same gate the dedicated
+     project routes and the manager-owned access-field pin apply. Runs
+     AFTER the guest fixed point and the Phase 143 time hold (already-
+     restored rows are present here and skipped) and BEFORE the dependant
+     merges, restoring the stored project row, its projOrder entry and its
+     stored subtree (tasks, comments, files, activity) so the same PUT
+     cannot strip the subtree of a deletion that is refused. */
+  {
+    const incomingProjectIds = new Set((nextData.projects || []).map(p => p?.id).filter(Boolean));
+    const hasRowId = (list, id) => (list || []).some(r => r?.id === id);
+    for (const sp of Array.isArray(storedData.projects) ? storedData.projects : []) {
+      if (!sp?.id || incomingProjectIds.has(sp.id) || hiddenProjects.has(sp.id)) continue;
+      if (canManageProject(sp, memberId, role)) continue;
+      nextData.projects = [...(nextData.projects || []), structuredClone(sp)];
+      nextData.projOrder = mergeIds(storedData.projOrder, [...(nextData.projOrder || []), sp.id], hiddenProjects);
+      const taskIds = new Set((storedData.tasks || []).filter(t => t?.project === sp.id && t?.id).map(t => t.id));
+      nextData.tasks = [
+        ...(nextData.tasks || []),
+        ...(storedData.tasks || []).filter(t => t?.project === sp.id && !hasRowId(nextData.tasks, t?.id)).map(t => structuredClone(t)),
+      ];
+      nextData.comments = [
+        ...(nextData.comments || []),
+        ...(storedData.comments || []).filter(c => taskIds.has(c?.task) && !hasRowId(nextData.comments, c?.id)).map(c => structuredClone(c)),
+      ];
+      nextData.files = [
+        ...(nextData.files || []),
+        ...(storedData.files || []).filter(f => f?.project === sp.id && !hasRowId(nextData.files, f?.id)).map(f => structuredClone(f)),
+      ];
+      nextData.activity = [
+        ...(nextData.activity || []),
+        ...(storedData.activity || []).filter(a => a?.project === sp.id && !hasRowId(nextData.activity, a?.id)).map(a => structuredClone(a)),
+      ];
+      refusals.push({ code: 'projectPermDenied', project: sp.id });
+    }
+  }
   /* [2026-11-08 CRT-01] A refused create leaves nothing behind: the project,
      its tasks, their comments and the projOrder entries never merge — a
      retried PUT must not resurrect them through orphaned dependants. */
@@ -2945,12 +3084,16 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
     ].filter(Boolean),
   );
   if (Array.isArray(nextData.notifs)) {
+    let newNotifCount = 0;
     nextData.notifs = nextData.notifs
       .filter(n => n && typeof n.id === 'string' && n.id)
       .map(n => {
         const prev = storedNotifById.get(n.id);
         if (prev) return { ...prev, read: typeof n.read === 'boolean' ? n.read : prev.read === true };
         if (!memberIds.has(n.to)) return null;
+        /* F10: cap client-authored NEW rows per PUT (existing rows are never
+           counted or dropped here — only the read toggle merges). */
+        if (++newNotifCount > NEW_NOTIF_MAX_PER_PUT) return null;
         return { ...n, by: memberId };
       })
       .filter(Boolean);
@@ -3328,6 +3471,12 @@ const PUSH_NOTIF_KIND = {
 };
 const PUSH_TITLE_MAX_CHARS = 120;
 const PUSH_PAYLOAD_MAX_OCTETS = 4096;
+/* F10 (run-2 audit server.js:sendPushFor.unbounded-notif-fanout-volume):
+   client-authored notification rows are capped per doc PUT and each detached
+   fan-out carries an aggregate wall-clock deadline so one write can never
+   schedule unbounded sequential per-device sends. */
+const NEW_NOTIF_MAX_PER_PUT = 32;
+const PUSH_FANOUT_DEADLINE_MS = Math.max(1000, Math.floor(Number(process.env.PUSH_FANOUT_DEADLINE_MS || 30_000)));
 let pushSender = null;
 
 function pushTitle(locale, n, senderName) {
@@ -3339,6 +3488,8 @@ function pushTitle(locale, n, senderName) {
 
 async function sendPushFor(wsRow, nextDoc, newNotifs, isTest = false, onlyEndpoint = null) {
   if (!PUSH.enabled || !webpush) return;
+  const boundedNotifs = Array.isArray(newNotifs) ? newNotifs.slice(0, NEW_NOTIF_MAX_PER_PUT) : [];
+  const fanoutDeadline = Date.now() + PUSH_FANOUT_DEADLINE_MS;
   const profiles = new Map((Array.isArray(nextDoc?.data?.members) ? nextDoc.data.members : []).map(m => [m?.id, m]));
   const projectById = new Map((Array.isArray(nextDoc?.data?.projects) ? nextDoc.data.projects : []).filter(p => p?.id).map(p => [p.id, p]));
   const authority = new Map(
@@ -3348,7 +3499,8 @@ async function sendPushFor(wsRow, nextDoc, newNotifs, isTest = false, onlyEndpoi
       ])
     ).map(r => [r.member_id, r]),
   );
-  for (const n of newNotifs) {
+  for (const n of boundedNotifs) {
+    if (Date.now() > fanoutDeadline) break;
     try {
       if (!isTest && n.by === n.to) continue; // never push the author about their own action (D-11)
       const prefKey = PUSH_NOTIF_KIND[n.type];
@@ -3387,6 +3539,7 @@ async function sendPushFor(wsRow, nextDoc, newNotifs, isTest = false, onlyEndpoi
           ])
         : await db.all('select * from push_subscriptions where workspace_id = ? and user_id = ?', [wsRow.id, authority.get(n.to)?.user_id || n.to]);
       for (const row of rows) {
+        if (Date.now() > fanoutDeadline) break;
         try {
           /* Phase 188 (D-02): the transport deadline bounds the outbound
              exchange — a hanging endpoint can no longer hold the awaited
@@ -3519,7 +3672,20 @@ async function queueNotifEmails(wsRow, nextDoc, newNotifs) {
       `notif:${n.id}`,
       'notif',
       to,
-      JSON.stringify({ type: 'notif', to, workspace: wsName, by, task: taskTitle, snippet: n.snippet || '', kind: n.type, url, locale: recipientLocale }),
+      JSON.stringify({
+        type: 'notif',
+        to,
+        workspace: wsName,
+        by,
+        task: taskTitle,
+        snippet: n.snippet || '',
+        kind: n.type,
+        url,
+        locale: recipientLocale,
+        /* F6 (run-2 audit): the notification's project rides the ctx so the
+           delivery-time access re-check is a pure read (no doc scan). */
+        ...(projectId ? { projectId } : {}),
+      }),
       now(),
     ]);
     queued++;
@@ -4244,6 +4410,15 @@ async function deliverWebhook(d, atMs, fetchFn, lookup) {
     await db.run("update webhook_deliveries set status = 'dead', last_error = ? where id = ?", ['hook removed or disabled', d.id]);
     return { dead: 1 };
   }
+  /* F7 (run-2 audit server.js:deliverWebhook.stale-queued-webhook-after-
+     workspace-delete): a delivery whose workspace row vanished (workspace
+     deletion purges hooks, but a legacy/orphaned hook row must not fire
+     either) is dead-lettered before any network work. */
+  const wsAlive = await db.get('select id from workspaces where id = ?', [d.workspace_id]);
+  if (!wsAlive) {
+    await db.run("update webhook_deliveries set status = 'dead', last_error = ? where id = ?", ['workspace deleted', d.id]);
+    return { dead: 1 };
+  }
   /* T-67-02 guarded attempt claim: bump BEFORE the fetch — a concurrent
      pass racing on the same attempt number loses (changes = 0). Status
      stays pending/failed during the HTTP call. */
@@ -4425,6 +4600,93 @@ async function emailFailDelivery(d, newAttempt, atMs, errorText) {
 /* One delivery attempt. Rebuilds the email from the row's ctx (the
    diff-time snapshot) and hands it to the injected send (or MAILER).
    Never throws (the pass wraps it anyway — fail-absent). */
+/* F6 (run-2 audit server.js:deliverEmail.stale-queued-email-claim):
+   delivery-time revocation re-check. A queued row is authority-less by
+   itself — re-derive the recipient's CURRENT access before sending:
+   workspace-scoped rows require the workspace row, a live user, and a
+   current membership (plus readable project access for `notif`, and at
+   least one still-joined workspace for aggregated digests); instance-scoped
+   alert rows require a current instance admin or backup operator. Returns
+   null when allowed, a reason string when the row must be dead-lettered. */
+async function emailDeliveryRevoked(d, ctx) {
+  const to = String((typeof ctx?.to === 'string' && ctx.to) || d.recipient || '').trim();
+  const user = to ? await db.get('select id, is_instance_admin from users where lower(email) = lower(?)', [to]) : null;
+  if (!d.workspace_id) {
+    if (!user) return 'recipient no longer exists';
+    if (user.is_instance_admin) return null;
+    const op = await db.get('select 1 as ok from instance_roles where user_id = ? and role = ?', [user.id, 'backup_operator']);
+    return op ? null : 'recipient is no longer a backup operator';
+  }
+  if (d.kind === 'digest-aggregated' && Array.isArray(ctx?.sections)) {
+    if (!user) return 'recipient no longer exists';
+    const kept = [];
+    for (const sec of ctx.sections) {
+      if (!sec || typeof sec.wsSlug !== 'string') continue;
+      const secWs = await db.get('select id from workspaces where lower(slug) = lower(?)', [sec.wsSlug]);
+      if (!secWs) continue;
+      if (!(await db.get('select 1 as ok from memberships where workspace_id = ? and user_id = ?', [secWs.id, user.id]))) continue;
+      kept.push(sec);
+    }
+    if (!kept.length) return 'recipient is no longer a member of any digest workspace';
+    ctx.sections = kept;
+    return null;
+  }
+  const wsRow = await db.get('select id, doc from workspaces where id = ?', [d.workspace_id]);
+  if (!wsRow) return 'workspace deleted';
+  let doc = null;
+  const parseDoc = () => {
+    if (doc) return doc;
+    try {
+      doc = JSON.parse(wsRow.doc);
+    } catch {
+      doc = null;
+    }
+    return doc;
+  };
+  const notifProjectId = () => {
+    let projectId = typeof ctx.projectId === 'string' && ctx.projectId ? ctx.projectId : null;
+    if (!projectId) {
+      const nid = typeof d.dedup_key === 'string' && d.dedup_key.startsWith('notif:') ? d.dedup_key.slice('notif:'.length) : null;
+      if (nid) {
+        const parsed = parseDoc();
+        const n = (Array.isArray(parsed?.data?.notifs) ? parsed.data.notifs : []).find(x => x?.id === nid);
+        const task = n?.task ? (Array.isArray(parsed?.data?.tasks) ? parsed.data.tasks : []).find(t => t?.id === n.task) : null;
+        projectId = n?.project || task?.project || null;
+      }
+    }
+    return projectId;
+  };
+  if (!user) {
+    /* Doc-only members have no users row (the roster lives in the workspace
+       doc). They stay deliverable while the doc roster still carries their
+       email; an account-backed recipient whose row vanished is revoked. */
+    if (!to) return 'recipient no longer exists';
+    const parsed = parseDoc();
+    const members = Array.isArray(parsed?.data?.members) ? parsed.data.members : [];
+    const member = members.find(m => typeof m?.email === 'string' && m.email.trim().toLowerCase() === to.toLowerCase());
+    if (!member) return 'recipient no longer exists';
+    if (d.kind === 'notif') {
+      const projectId = notifProjectId();
+      if (projectId) {
+        const p = (Array.isArray(parsed?.data?.projects) ? parsed.data.projects : []).find(x => x?.id === projectId);
+        if (p && !(await memberCanReadProject(p, d.workspace_id, member.id))) return 'recipient no longer has access to this project';
+      }
+    }
+    return null;
+  }
+  const mem = await db.get('select member_id from memberships where workspace_id = ? and user_id = ?', [d.workspace_id, user.id]);
+  if (!mem) return 'recipient is no longer a workspace member';
+  if (d.kind === 'notif') {
+    const projectId = notifProjectId();
+    if (projectId) {
+      const parsed = parseDoc();
+      const p = (Array.isArray(parsed?.data?.projects) ? parsed.data.projects : []).find(x => x?.id === projectId);
+      if (p && !(await memberCanReadProject(p, d.workspace_id, mem.member_id))) return 'recipient no longer has access to this project';
+    }
+  }
+  return null;
+}
+
 async function deliverEmail(d, atMs, sendFn) {
   /* Guarded attempt claim (T-67-02 pattern): bump BEFORE the send — a
      concurrent pass racing on the same attempt number loses.
@@ -4455,6 +4717,23 @@ async function deliverEmail(d, atMs, sendFn) {
       d.id,
       newAttempt,
     ]);
+    return { dead: 1 };
+  }
+  /* F6: delivery-time revocation re-check — dead-letter a row whose
+     recipient lost workspace/project access or whose workspace vanished. */
+  let revokedReason;
+  try {
+    revokedReason = await emailDeliveryRevoked(d, ctx);
+  } catch (err) {
+    revokedReason = `revalidation failed: ${err?.message || err}`;
+  }
+  if (revokedReason) {
+    await db.run("update email_outbox set status = 'dead', claimed_until = null, next_attempt_at = null, last_error = ? where id = ? and attempt = ?", [
+      `revoked: ${revokedReason}`,
+      d.id,
+      newAttempt,
+    ]);
+    logWarn(`email delivery ${d.id} dead-lettered: ${revokedReason}`);
     return { dead: 1 };
   }
   const { type, ...args } = ctx;
@@ -5404,7 +5683,18 @@ async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false
 /* The scoped doc commit the stop flow owns — the Phase 143 write shape,
    riding the CALLER's tx scope (never updateDoc, SC2). */
 async function timerCommitDoc(scope, wsRow, doc, stamp, changes) {
-  await scope.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(doc), stamp, wsRow.id]);
+  /* NV6 (run-2 audit server.js:timerCommitDoc.unconditional-doc-overwrite):
+     the doc write carries the same revision predicate as updateDoc and the
+     doc-PUT funnel — a concurrent edit committed after our read makes the
+     UPDATE match zero rows and surfaces 409 workspaceChanged instead of
+     silently overwriting the newer document (PostgreSQL READ COMMITTED). */
+  const res = await scope.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?', [
+    JSON.stringify(doc),
+    stamp,
+    wsRow.id,
+    wsRow.revision,
+  ]);
+  if (!res.changes) throw timerKeyedError('workspaceChanged', 'Workspace changed elsewhere', 409);
   return { revision: wsRow.revision + 1, updatedAt: stamp, timeChanges: changes };
 }
 
@@ -5608,17 +5898,31 @@ async function sweepAbandonedTimers({ nowMs = now(), capMs = TIME_MAX_MINUTES * 
    failure (parse error, read error) aborts with zero removals and one
    logWarn — the next tick retries. The unlink warn carries basename + errno
    only (the uploadBinary precedent), never an absolute path. */
+async function deleteUploadUsageRow(name) {
+  try {
+    await db.run('delete from upload_usage where id = ?', [name]);
+  } catch {
+    /* best-effort quota bookkeeping — the orphan file is already gone */
+  }
+}
+
 async function sweepOrphanUploads({ nowMs = now(), graceMs = ORPHAN_GRACE_MS } = {}) {
   try {
     const rows = await db.all('select doc from workspaces');
     const referencedIds = collectReferencedFileIds(rows.map(r => r.doc));
-    return sweepOrphanFiles({
+    const usageDeletes = [];
+    const result = sweepOrphanFiles({
       filesDir: FILES_DIR,
       referencedIds,
       nowMs,
       graceMs,
       warn: (name, code) => logWarn(`upload retention failed for ${name} (${code || 'unknown'})`),
+      onRemove: name => {
+        usageDeletes.push(deleteUploadUsageRow(name));
+      },
     });
+    await Promise.all(usageDeletes);
+    return result;
   } catch {
     logWarn('upload orphan sweep aborted: workspace doc unreadable');
     return { removed: 0, failed: 0 };
@@ -6496,6 +6800,13 @@ async function ensureAdmin({ quiet = false } = {}) {
   const email = (process.env.ADMIN_EMAIL || 'admin@example.com').trim();
   const name = process.env.ADMIN_NAME || 'Admin';
   let password = process.env.ADMIN_PASSWORD;
+  /* F8 (run-2 audit server.js:ensureAdmin.shipped-example-admin-password-
+     accepted): the shipped example literals are public — refuse to
+     bootstrap with them instead of hashing a publicly known password. */
+  const placeholders = new Set(['replace-with-a-long-unique-password', '<long unique password>']);
+  if (password && placeholders.has(String(password).trim().toLowerCase())) {
+    throw new Error('ADMIN_PASSWORD is still a shipped example placeholder; set a unique password');
+  }
   let generated = false;
   if (!password) {
     password = crypto.randomBytes(12).toString('base64url');
@@ -6541,6 +6852,17 @@ async function stampInstanceAdmin() {
     return;
   }
   await db.run('update users set is_instance_admin = 1 where id = ?', [row.id]);
+}
+
+/* F12 (run-2 audit totp.js:recoveryCodes.32bit-unsalted-sha256): legacy
+   unsalted SHA-256 recovery_codes rows are unrecoverable trash — they must
+   never authorize login again (verifyRecoveryCode now rejects every
+   non-scrypt row) and must leave the remaining-code count so an affected
+   account regenerates a salted set. Scan-guarded: zero legacy rows → zero
+   writes, byte-identical no-op. */
+async function invalidateLegacyRecoveryCodes() {
+  const out = await db.run("update recovery_codes set used_at = ? where used_at is null and (code_hash is null or code_hash not like 'scrypt$%')", [now()]);
+  if ((out?.changes || 0) > 0) logInfo(`  legacy recovery codes invalidated (F12): ${out.changes} row(s).`);
 }
 
 async function bootstrap(opts) {
@@ -6601,6 +6923,7 @@ async function bootstrap(opts) {
      a boot pass that erased live links would undo D-50-5 on every restart. */
   await restoreTeamLinks();
   await normalizeGuestRoles();
+  await invalidateLegacyRecoveryCodes();
   await ensureAdmin(opts);
   await stampInstanceAdmin();
 }
@@ -7723,13 +8046,26 @@ function firstForwardedValue(req, header) {
   return raw ? String(raw).split(',')[0].trim() : '';
 }
 
+/* NV2: forwarded headers are honoured only when TRUST_PROXY is on AND the
+   request's socket peer is on the TRUST_PROXY_IPS allowlist (default:
+   loopback only). The result is memoized per request on the req object. */
+function trustProxyPeer(req) {
+  if (!TRUST_PROXY || !TRUST_PROXY_ALLOWLIST) return false;
+  if (req._trustProxyPeer !== undefined) return req._trustProxyPeer;
+  let addr = req.socket?.remoteAddress || '';
+  if (addr.startsWith('::ffff:')) addr = addr.slice(7);
+  const fam = net.isIP(addr);
+  req._trustProxyPeer = fam ? TRUST_PROXY_ALLOWLIST.check(addr, fam === 4 ? 'ipv4' : 'ipv6') : false;
+  return req._trustProxyPeer;
+}
+
 function proto(req) {
-  if (TRUST_PROXY && firstForwardedValue(req, 'x-forwarded-proto')) return firstForwardedValue(req, 'x-forwarded-proto');
+  if (trustProxyPeer(req) && firstForwardedValue(req, 'x-forwarded-proto')) return firstForwardedValue(req, 'x-forwarded-proto');
   return req.socket.encrypted ? 'https' : 'http';
 }
 
 function publicBase(req) {
-  const forwarded = TRUST_PROXY
+  const forwarded = trustProxyPeer(req)
     ? String(req.headers['x-forwarded-host'] || '')
         .split(',')[0]
         .trim()
@@ -7770,6 +8106,24 @@ function validateGuestInviteShape(role, projects) {
   return null;
 }
 
+/* F11 (run-2 audit server.js:wsMemberTeamsMatch.guest-scope-team-bypass): the
+   guest single-project invariant must count BOTH direct access-list membership
+   and linked-team grants — the two terms canSeeProject honours for a private
+   project. One pure calculator shared by every grant surface (member teams PUT,
+   invite create/accept, project-member edit, doc-PUT fixed point). Deduped —
+   a project reachable both directly and through a team is still one project. */
+function guestScopedProjectIds(projects, memberId, memberTeams = []) {
+  const teams = Array.isArray(memberTeams) ? memberTeams : [];
+  const out = [];
+  for (const p of Array.isArray(projects) ? projects : []) {
+    if (!p?.id) continue;
+    const direct = !!memberId && Array.isArray(p.members) && p.members.includes(memberId);
+    const viaTeam = Array.isArray(p.teams) && p.teams.length > 0 && teams.some(t => p.teams.includes(t));
+    if (direct || viaTeam) out.push(p.id);
+  }
+  return [...new Set(out)];
+}
+
 /* Phase 192 (NV5): under TRUST_PROXY, each trusted proxy APPENDS the address it
    saw to X-Forwarded-For, so the client identity is the element TRUST_PROXY_HOPS
    from the RIGHT. The old left-most value was client-supplied under every
@@ -7792,7 +8146,7 @@ function forwardedClientIp(req) {
 }
 
 function clientIp(req) {
-  if (TRUST_PROXY) {
+  if (trustProxyPeer(req)) {
     const forwarded = forwardedClientIp(req);
     if (forwarded) return forwarded;
   }
@@ -7802,7 +8156,7 @@ function clientIp(req) {
 function sameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // curl / non-browser clients; CSRF needs a browser
-  const host = (TRUST_PROXY && firstForwardedValue(req, 'x-forwarded-host')) || req.headers.host;
+  const host = (trustProxyPeer(req) && firstForwardedValue(req, 'x-forwarded-host')) || req.headers.host;
   return origin === `${proto(req)}://${host}`;
 }
 
@@ -8185,6 +8539,25 @@ function withApiKeyMintLock(userId, fn) {
   return tail;
 }
 
+/* NV4 (run-2 audit server.js:me.views.named-quota-case-uniqueness-toctou):
+   same-process serialization for saved-view writes keyed (workspace, user,
+   key) — paired with db.tx + a PostgreSQL advisory xact lock inside the tx
+   (cross-process) and the saved_views_name_nocase unique index (DB
+   authority), so concurrent named saves can neither exceed NAMED_VIEW_MAX
+   nor persist two names differing only by case. */
+const viewWriteTails = new Map();
+function withViewWriteLock(lockKey, fn) {
+  const tail = (viewWriteTails.get(lockKey) || Promise.resolve()).then(fn, fn);
+  viewWriteTails.set(
+    lockKey,
+    tail.then(
+      () => {},
+      () => {},
+    ),
+  );
+  return tail;
+}
+
 async function handleApi(req, res, url) {
   const { pathname } = url;
   const method = req.method;
@@ -8295,7 +8668,7 @@ async function handleApi(req, res, url) {
      ONLY while RESTORE_TEST_TOKEN is set; unset in production the path
      404s like any unknown route. */
   if (pathname === '/api/internal/restore-probe' && method === 'POST') {
-    if (!process.env.RESTORE_TEST_TOKEN || req.headers['x-restore-token'] !== process.env.RESTORE_TEST_TOKEN) {
+    if (!process.env.RESTORE_TEST_TOKEN || !passTokenOk(req.headers['x-restore-token'], process.env.RESTORE_TEST_TOKEN)) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
@@ -8731,6 +9104,8 @@ async function handleApi(req, res, url) {
             await db.tx(async scope => {
               await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, row.id]);
               await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [wsId, row.id]);
+              /* F6: synced membership loss also dead-letters pending email rows. */
+              await scope.run('delete from email_outbox where workspace_id = ? and lower(recipient) = lower(?)', [wsId, row.email]);
               await updateDoc(wsId, doc => stripMember(doc, existing.member_id, row.id), { scope, emit: false });
               await scope.run(
                 'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -9075,21 +9450,31 @@ async function handleApi(req, res, url) {
     /* Same origin guard as every other mutation — before the body read AND before the
        throttle, so a cross-origin POST cannot consume the victim IP's attempt budget. */
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
+    /* F15 (run-2 audit server.js:handleApi.login-readjson-before-ip-throttle):
+       MED-05/D-01 stage 1 — IP-keyed budget, checked BEFORE the body read/parse
+       and BEFORE any DB lookup or scrypt work. The old `${clientIp}|${email}`
+       key let an attacker mint a fresh budget per email string, leaving
+       per-IP scrypt work unbounded; varying the email now drains one shared
+       budget. Cap 50 (MAJ-03, 187-04): sized for NAT/shared egress — one
+       co-tenant's failures must not lock every other account behind the same
+       address out of password login (account A's own budget is 10 at stage
+       2), while email cardinality still cannot mint fresh budgets. A refused
+       request drains the body (restore-upload drainBody idiom) before the
+       429 so the client still receives the response. */
+    if (tooMany(`login-ip|${clientIp(req)}`, 50, 15 * 60 * 1000)) {
+      await new Promise(resolve => {
+        if (req.readableEnded) return resolve();
+        req.on('close', resolve);
+        req.resume();
+      });
+      return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    }
     const body = await readJson(req);
     const email = String(body?.email || '')
       .trim()
       .toLowerCase();
     const password = String(body?.password || '');
     if (!emailOk(email) || !password) return fail(res, 400, 'emailAndPasswordRequired', 'Email and password are required');
-    /* MED-05/D-01 stage 1 — IP-keyed budget, checked BEFORE any DB lookup or
-       scrypt work. The old `${clientIp}|${email}` key let an attacker mint a
-       fresh budget per email string, leaving per-IP scrypt work unbounded;
-       varying the email now drains one shared budget. Cap 50 (MAJ-03, 187-04):
-       sized for NAT/shared egress — one co-tenant's failures must not lock
-       every other account behind the same address out of password login
-       (account A's own budget is 10 at stage 2), while email cardinality
-       still cannot mint fresh budgets. */
-    if (tooMany(`login-ip|${clientIp(req)}`, 50, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     logWarn(`login failed: ${email} from ${clientIp(req)}`);
 
     const row = await db.get('select * from users where email = ?', [email]);
@@ -9155,6 +9540,10 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/auth/logout' && method === 'POST') {
+    /* F16 (run-2 audit server.js:handleApi.logout-missing-sameOrigin): the
+       same origin guard every cookie-authenticated mutation carries — before
+       any cookie read, session deletion or clear-cookie header. */
+    if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
     const token = parseCookies(req.headers.cookie)[COOKIE];
     if (token) {
       const sess = await db.get('select user_id from sessions where token_hash = ?', [sha256(token)]);
@@ -9474,13 +9863,35 @@ async function handleApi(req, res, url) {
      are only listed for the D-10 key family (tasks/mytasks); project keys
      read live state only, and a named write there is rejected at the PUT. */
   const viewsBody = async (wsId, userId, key) => {
+    /* F18 (run-2 audit server.js:viewsBody.hidden-project-scrub): every path
+       that serves saved view state projects project references through the
+       shared visibility funnel — hiddenFor(doc, membership) + scrubProjectFilters
+       — so a project hidden after a view was saved disappears from the live
+       and named blobs (and the read-path write-back converges the stored row).
+       A p:<hiddenProjectId> key reads as empty, matching redactViews' deletion
+       of hidden project view keys. */
+    const membership = await db.get('select workspace_id, user_id, member_id, role from memberships where workspace_id = ? and user_id = ?', [wsId, userId]);
+    const wsRow = await db.get('select doc from workspaces where id = ?', [wsId]);
+    let wsDoc;
+    try {
+      wsDoc = JSON.parse(wsRow?.doc || 'null');
+    } catch {
+      wsDoc = null;
+    }
+    const hiddenProjects = membership && wsDoc ? await hiddenFor(wsDoc, membership) : new Set();
+    if (key.startsWith('p:') && hiddenProjects.has(key.slice(2))) return { views: { live: null, named: [] } };
+    const scrub = blob => {
+      if (!blob || !hiddenProjects.size) return blob;
+      if (Array.isArray(blob.filters)) blob.filters = scrubProjectFilters(blob.filters, hiddenProjects);
+      return blob;
+    };
     const liveRow = await db.get('select blob from saved_views where workspace_id = ? and user_id = ? and key = ? and name = ?', [wsId, userId, key, '']);
     let live = null;
     let liveChanged = false;
     try {
       const parsed = JSON.parse(liveRow ? liveRow.blob : 'null');
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        live = sanitizeViewBlob(parsed);
+        live = scrub(sanitizeViewBlob(parsed));
         liveChanged = JSON.stringify(live) !== liveRow.blob;
       }
     } catch {
@@ -9508,7 +9919,7 @@ async function handleApi(req, res, url) {
         try {
           const parsed = JSON.parse(row.blob);
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            blob = sanitizeViewBlob(parsed);
+            blob = scrub(sanitizeViewBlob(parsed));
             changed = JSON.stringify(blob) !== row.blob;
           } else changed = true;
         } catch {
@@ -9577,19 +9988,34 @@ async function handleApi(req, res, url) {
       if (Buffer.byteLength(blobStr, 'utf8') > NAMED_VIEW_BLOB_MAX_BYTES) {
         return fail(res, 413, 'viewBlobTooLarge', 'Saved view is too large (2 kB max)');
       }
-      const rows = await db.all("select name from saved_views where workspace_id = ? and user_id = ? and key = ? and name != ''", [ws.id, user.id, key]);
       const lower = name.toLowerCase();
-      const dup = rows.find(r => r.name.toLowerCase() === lower);
-      if (dup && dup.name !== name) return fail(res, 409, 'viewNameConflict', 'A view with this name already exists');
-      if (!dup && rows.length >= NAMED_VIEW_MAX) return fail(res, 413, 'viewLimitReached', 'Saved view limit reached (20 max)');
-      await db.run('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [
-        ws.id,
-        user.id,
-        key,
-        name,
-        blobStr,
-        VIEW_SCHEMA_VERSION,
-      ]);
+      const writeOutcome = await withViewWriteLock(`views|${ws.id}|${user.id}|${key}`, async () => {
+        return db.tx(async scope => {
+          if (backendKind === 'pg') await scope.get('select pg_advisory_xact_lock(hashtext(?))', [`saved_views|${ws.id}|${user.id}|${key}`]);
+          const rows = await scope.all("select name from saved_views where workspace_id = ? and user_id = ? and key = ? and name != ''", [ws.id, user.id, key]);
+          const dup = rows.find(r => r.name.toLowerCase() === lower);
+          if (dup && dup.name !== name) return { fail: [409, 'viewNameConflict', 'A view with this name already exists'] };
+          if (!dup && rows.length >= NAMED_VIEW_MAX) return { fail: [413, 'viewLimitReached', 'Saved view limit reached (20 max)'] };
+          try {
+            await scope.run('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [
+              ws.id,
+              user.id,
+              key,
+              name,
+              blobStr,
+              VIEW_SCHEMA_VERSION,
+            ]);
+          } catch (err) {
+            /* DB-authority fallback: a cross-process case-insensitive race
+               trips saved_views_name_nocase — answer the same 409 the JS
+               check would have. */
+            if (isUniqueViolation(err)) return { fail: [409, 'viewNameConflict', 'A view with this name already exists'] };
+            throw err;
+          }
+          return { ok: true };
+        });
+      });
+      if (writeOutcome.fail) return fail(res, writeOutcome.fail[0], writeOutcome.fail[1], writeOutcome.fail[2]);
       return json(res, 200, await viewsBody(ws.id, user.id, key));
     }
     // Merge into the existing row instead of replacing it (D-14 prohibition):
@@ -10208,11 +10634,9 @@ async function handleApi(req, res, url) {
         // fetch the unused rows, verify in JS, then conditionally burn by
         // row id with `used_at is null` still in the WHERE; changes !== 1
         // keeps the exact lost-race signal the hash-matching UPDATE had.
-        // D-06 legacy rows: verifyRecoveryCode discriminates at verify time,
-        // and the only legacy-row touchpoint IS this consuming burn — the
-        // verified row is consumed in the same UPDATE, so D-06's
-        // "re-salt at next successful burn" is satisfied by construction
-        // (RESEARCH A2); no boot invalidation sweep exists or is needed.
+        // F12 (run-2 audit): verifyRecoveryCode accepts ONLY salted scrypt
+        // rows; legacy unsalted sha256 rows are inert AND already marked
+        // used by the boot sweep invalidateLegacyRecoveryCodes().
         const rows = await db.all('select id, code_hash from recovery_codes where user_id = ? and used_at is null', [user.id]);
         const match = rows.find(rw => verifyRecoveryCode(normalizeRecoveryCode(code), rw.code_hash));
         const burn = match ? await db.run('update recovery_codes set used_at = ? where id = ? and used_at is null', [now(), match.id]) : { changes: 0 };
@@ -10853,37 +11277,54 @@ async function handleApi(req, res, url) {
     if (target.is_instance_admin === (promoting ? 1 : 0)) {
       return json(res, 200, { user: { id: target.id, is_instance_admin: target.is_instance_admin } });
     }
-    // Last-operator guard (needOwner analog): count BEFORE the UPDATE — the
-    // instance always keeps at least one operator. Demote-self with other
-    // operators present is legal; this guard is the safety net.
-    if (!promoting) {
-      const count = (await db.get('select count(*) as n from users where is_instance_admin = 1')).n;
-      if (count <= 1) return fail(res, 409, 'lastOperator', 'The instance needs at least one operator');
-    }
-    // AUD-01/D-R3: the flag UPDATE and the audit row share ONE db.tx — a
-    // forced audit failure rolls back the promotion/demotion (no write ever
-    // lands un-logged).
-    const out = await db.tx(async () => {
-      await db.run('update users set is_instance_admin = ? where id = ?', [promoting ? 1 : 0, target.id]);
-      await db.run(
-        'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [
-          uid(),
-          operator.id,
+    /* F17 (run-2 audit server.js:operatorFlagMatch.concurrent-demote-zero-
+       operators): the last-operator guard, the actor re-check and the flag
+       UPDATE are ONE atomic decision inside db.tx — the pre-tx count let two
+       overlapping demotions each pass count <= 1 and commit, leaving zero
+       operators. Serialize concurrent flags (pg advisory xact lock; SQLite's
+       adapter tx mutex serializes tx bodies), re-read the actor's flag in-tx
+       (403 operatorOnly if revoked), count in-tx, and make the UPDATE
+       conditional so zero affected rows refuses 409 lastOperator. AUD-01/D-R3:
+       the audit row shares the same tx. */
+    const out = await db
+      .tx(async scope => {
+        if (backendKind === 'pg') await scope.get("select pg_advisory_xact_lock(hashtext('instance_operators'))", []);
+        const actor = await scope.get('select is_instance_admin from users where id = ?', [operator.id]);
+        if (!actor || actor.is_instance_admin !== 1) throw httpError(403, 'Only the instance operator can do that', 'operatorOnly');
+        if (!promoting) {
+          const count = (await scope.get('select count(*) as n from users where is_instance_admin = 1', [])).n;
+          if (count <= 1) throw httpError(409, 'The instance needs at least one operator', 'lastOperator');
+        }
+        const upd = await scope.run('update users set is_instance_admin = ? where id = ? and is_instance_admin = ?', [
+          promoting ? 1 : 0,
           target.id,
-          promoting ? 'operator_promoted' : 'operator_demoted',
-          0,
-          clientIp(req),
-          null,
-          operator.name,
-          operator.email,
-          target.name,
-          target.email,
-          now(),
-        ],
-      );
-      return { user: { id: target.id, is_instance_admin: promoting ? 1 : 0 } };
-    });
+          promoting ? 0 : 1,
+        ]);
+        if ((upd?.changes ?? 0) === 0) throw httpError(409, 'The instance needs at least one operator', 'lastOperator');
+        await scope.run(
+          'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
+          [
+            uid(),
+            operator.id,
+            target.id,
+            promoting ? 'operator_promoted' : 'operator_demoted',
+            0,
+            clientIp(req),
+            null,
+            operator.name,
+            operator.email,
+            target.name,
+            target.email,
+            now(),
+          ],
+        );
+        return { user: { id: target.id, is_instance_admin: promoting ? 1 : 0 } };
+      })
+      .catch(err => {
+        if (err?.status && err?.code) return err;
+        throw err;
+      });
+    if (out?.status) return fail(res, out.status, out.code, out.message);
     logInfo(`operator ${promoting ? 'promoted' : 'demoted'}: ${target.email} by ${operator.email}`);
     return json(res, 200, out);
   }
@@ -11094,6 +11535,11 @@ async function handleApi(req, res, url) {
       }
       await db.run('delete from memberships where workspace_id = ?', [ws.id]);
       await db.run('delete from invites where workspace_id = ?', [ws.id]);
+      /* F6/F7: purge queued outbound email/webhook work with the workspace. */
+      await db.run('delete from email_outbox where workspace_id = ?', [ws.id]);
+      await db.run('delete from upload_usage where workspace_id = ?', [ws.id]);
+      await db.run('delete from webhook_hooks where workspace_id = ?', [ws.id]);
+      await db.run('delete from webhook_deliveries where workspace_id = ?', [ws.id]);
       await db.run('delete from workspaces where id = ?', [ws.id]);
       // D-04/AUD-01: the audit row rides the SAME tx — the snapshot carries the
       // slug echo (type-to-confirm contract) and the disposition summary.
@@ -11202,8 +11648,11 @@ async function handleApi(req, res, url) {
     if (verb === 'release') {
       // D-05: release drops the membership row — a member left with no other
       // workspace lands in the await-access state (empty workspace list).
+      const releasedUser = await db.get('select email from users where id = ?', [targetUserId]);
       await db.tx(async () => {
         await db.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, targetUserId]);
+        /* F6: governance release dead-letters pending email rows too. */
+        if (releasedUser?.email) await db.run('delete from email_outbox where workspace_id = ? and lower(recipient) = lower(?)', [wsId, releasedUser.email]);
         await db.run(
           'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
           [
@@ -11238,9 +11687,12 @@ async function handleApi(req, res, url) {
     // any write instead of tripping the UNIQUE constraint.
     const dup = await db.get('select 1 from memberships where workspace_id = ? and user_id = ?', [target.id, targetUserId]);
     if (dup) return fail(res, 409, 'memberAlreadyMember', 'That member is already a member of the destination workspace. Pick another destination.');
+    const movedUser = await db.get('select email from users where id = ?', [targetUserId]);
     await db.tx(async () => {
       await db.run('insert into memberships (workspace_id, user_id, role, provenance) values (?,?,?,?)', [target.id, targetUserId, role, 'manual']);
       await db.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, targetUserId]);
+      /* F6: reassignment out of this workspace dead-letters its pending rows. */
+      if (movedUser?.email) await db.run('delete from email_outbox where workspace_id = ? and lower(recipient) = lower(?)', [wsId, movedUser.email]);
       await db.run(
         'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
         [
@@ -12526,10 +12978,41 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     const backupRunId = typeof body?.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.runId) ? body.runId : null;
     if (!backupRunId) return fail(res, 400, 'restoreInvalidRunId', 'That backup run reference is invalid');
-    const row = await db.get('select id, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
+    const row = await db.get('select id, task_id, scope, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
     if (!row) {
       await auditBackupTask(user, 'restore_probe_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
+    }
+    /* F13 (run-2 audit backup-runs-visible-predicate-omitted-on-non-list-
+       readers): the shared fail-closed per-run visibility check BEFORE source
+       validation/dispatch — a foreign/unparseable scope answers the SAME keyed
+       404 as a missing row (no existence oracle), mirroring /restore/stat and
+       /download. instanceTier 'operator' keeps the instance gate below. */
+    if (
+      !(await backupRunVisible(row.scope, {
+        db,
+        membershipOf,
+        isInstanceAdmin,
+        user,
+        superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+        instanceTier: 'operator',
+      }))
+    ) {
+      await auditBackupTask(user, 'restore_probe_refused:restoreArchiveMissing');
+      return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
+    }
+    /* F13: the instance tier is the confidentiality boundary — a non-instance-
+       admin never reaches destination probe dispatch on an instance-scope run
+       (403 backupDownloadAdminOnly parity with /restore/stat and /download). */
+    let probeScope = null;
+    try {
+      probeScope = JSON.parse(row.scope);
+    } catch {
+      /* unparseable scope → not provably instance-tier (download/stat parity) */
+    }
+    if (probeScope?.kind === 'instance' && !isInstanceAdmin(user)) {
+      await auditBackupTask(user, 'restore_probe_refused:backupDownloadAdminOnly');
+      return fail(res, 403, 'backupDownloadAdminOnly', 'Only a Super Admin can probe an instance-scope backup run');
     }
     const source = body?.source === 's3' || body?.source === 'ftp' || body?.source === 'smb' ? body.source : null;
     if (!source) {
@@ -14666,7 +15149,7 @@ async function handleApi(req, res, url) {
           try {
             /* CR-02: same savepoint confinement as the webhook twin —
                queueNotifEmails' db.* claims ride the ambient tx client on pg. */
-            emailClaims = await scope.savepoint(() => queueNotifEmails(row, next, newNotifs));
+            emailClaims = await scope.savepoint(() => queueNotifEmails(row, next, newNotifs.slice(0, NEW_NOTIF_MAX_PER_PUT)));
           } catch (err) {
             logWarn(`email outbox enqueue: ${err.message}`);
           }
@@ -14708,7 +15191,8 @@ async function handleApi(req, res, url) {
          like the email/webhook twins around it — never awaited into the
          response; a slow or hanging endpoint cannot delay the PUT. The
          D-02 send timeout bounds each send inside the detached promise. */
-      if (PUSH.enabled && newNotifs.length) sendPushFor(row, next, newNotifs).catch(err => logWarn(`push post-commit fan-out: ${err.message}`));
+      if (PUSH.enabled && newNotifs.length)
+        sendPushFor(row, next, newNotifs.slice(0, NEW_NOTIF_MAX_PER_PUT)).catch(err => logWarn(`push post-commit fan-out: ${err.message}`));
       /* P4-f webhook twin (Phase 67, WHK-02/WHK-03): delivery pass fired
          POST-COMMIT and NEVER awaited into the response (T-67-04 DoS) —
          a hanging hook endpoint delays nothing; errors are logged inside
@@ -14726,6 +15210,8 @@ async function handleApi(req, res, url) {
         fs.unlink(path.join(FILES_DIR, fileId), err => {
           if (err && err.code !== 'ENOENT') logWarn(`file unlink ${fileId}: ${err.message}`);
         });
+        /* F9: dropping the file record also frees the member's quota row. */
+        await db.run('delete from upload_usage where id = ?', [fileId]).catch(() => {});
       }
       /* [Phase 143, 143-01 T2] The response contract: timeChanges carries
          the server-acknowledged time mutations ({task, subtask, id, entry,
@@ -14788,6 +15274,12 @@ async function handleApi(req, res, url) {
       const committedLogo = docLogo(committed)?.file || null;
       await db.run('delete from memberships where workspace_id = ?', [ctx.ws.id]);
       await db.run('delete from invites where workspace_id = ?', [ctx.ws.id]);
+      /* F6/F7: queued outbound work dies with the workspace — no email or
+         webhook event data survives deletion for a later delivery pass. */
+      await db.run('delete from email_outbox where workspace_id = ?', [ctx.ws.id]);
+      await db.run('delete from upload_usage where workspace_id = ?', [ctx.ws.id]);
+      await db.run('delete from webhook_hooks where workspace_id = ?', [ctx.ws.id]);
+      await db.run('delete from webhook_deliveries where workspace_id = ?', [ctx.ws.id]);
       await db.run('delete from workspaces where id = ?', [ctx.ws.id]);
       return committedLogo;
     });
@@ -14865,6 +15357,8 @@ async function handleApi(req, res, url) {
         await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
         // TEAM-01: leaving purges the team_members authority rows too.
         await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
+        /* F6: leaving the workspace dead-letters the actor's pending email rows. */
+        await scope.run('delete from email_outbox where workspace_id = ? and lower(recipient) = lower(?)', [ctx.ws.id, ctx.user.email]);
         await updateDoc(ctx.ws.id, doc => stripMember(doc, actor?.member_id ?? null, ctx.user.id), { scope, emit: false });
       });
     } catch (err) {
@@ -14926,6 +15420,8 @@ async function handleApi(req, res, url) {
           await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
           // TEAM-01: membership is authority rows — removal purges the team set too.
           await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
+          /* F6: revoked recipient's pending email rows die in the same tx. */
+          await scope.run('delete from email_outbox where workspace_id = ? and lower(recipient) = lower(?)', [ctx.ws.id, target.email]);
           await updateDoc(ctx.ws.id, doc => stripMember(doc, (tRow ?? row).member_id, target.id), { scope, emit: false });
         });
       } catch (err) {
@@ -15067,6 +15563,19 @@ async function handleApi(req, res, url) {
     const known = new Set((JSON.parse(ctx.ws.doc)?.data?.teams || []).map(t => t?.id).filter(Boolean));
     const teams = [...new Set(body.teams.map(t => String(t).slice(0, 40)))];
     if (teams.some(t => !known.has(t))) return fail(res, 400, 'unknownTeam', 'Unknown team');
+    /* F11 (run-2 audit): a viewer/guest stays confined to exactly one project
+       across every grant surface — the proposed team set (plus group-stamped
+       rows that survive the manual write) must not expose a second project
+       through a linked team. Refuse, never clamp (D-06). */
+    if (row.role === 'viewer' && row.member_id) {
+      const groupTeams = (
+        await db.all("select team_id from team_members where workspace_id = ? and user_id = ? and provenance like 'group:%'", [ctx.ws.id, target.id])
+      ).map(r => r.team_id);
+      const effectiveTeams = [...new Set([...groupTeams, ...teams])];
+      const projectsNow = Array.isArray(JSON.parse(ctx.ws.doc)?.data?.projects) ? JSON.parse(ctx.ws.doc).data.projects : [];
+      const shape = validateGuestInviteShape('viewer', guestScopedProjectIds(projectsNow, row.member_id, effectiveTeams));
+      if (shape) return fail(res, 400, shape.code, shape.message);
+    }
     await db.tx(async () => {
       /* Phase 106 (TEAM-04): manual teams edits own ONLY manual/invite rows —
          group-stamped rows (`group:<guid>`) are the sync cell's property and
@@ -15660,8 +16169,11 @@ async function handleApi(req, res, url) {
     if (row.role === 'viewer' && guestMid) {
       const docNow = JSON.parse(ctx.ws.doc);
       const projects = Array.isArray(docNow?.data?.projects) ? docNow.data.projects : [];
-      const guestScopes = projects.filter(p => Array.isArray(p?.members) && p.members.includes(guestMid) && p.id !== wsProjectMembersMatch[2]);
-      const shape = validateGuestInviteShape('viewer', [wsProjectMembersMatch[2], ...guestScopes.map(p => p.id)]);
+      /* F11: the scope calculator includes linked-team grants, not only direct
+         p.members entries. */
+      const memberTeams = await teamsOfMember(ctx.ws.id, guestMid, row);
+      const effective = guestScopedProjectIds(projects, guestMid, memberTeams);
+      const shape = validateGuestInviteShape('viewer', [...new Set([...effective, wsProjectMembersMatch[2]])]);
       if (shape) return fail(res, 400, shape.code, shape.message);
     }
     try {
@@ -15712,11 +16224,10 @@ async function handleApi(req, res, url) {
     if (row.role === 'viewer' && guestMid) {
       const docNow = JSON.parse(ctx.ws.doc);
       const projects = Array.isArray(docNow?.data?.projects) ? docNow.data.projects : [];
-      const guestScopes = projects.filter(p => Array.isArray(p?.members) && p.members.includes(guestMid));
-      const shape = validateGuestInviteShape(
-        'viewer',
-        guestScopes.filter(p => p.id !== wsProjectMemberMatch[2]).map(p => p.id),
-      );
+      /* F11: team-linked projects count toward the guest's scope too. */
+      const memberTeams = await teamsOfMember(ctx.ws.id, guestMid, row);
+      const effective = guestScopedProjectIds(projects, guestMid, memberTeams).filter(id => id !== wsProjectMemberMatch[2]);
+      const shape = validateGuestInviteShape('viewer', effective);
       if (shape) return fail(res, 400, shape.code, shape.message);
     }
     try {
@@ -15902,6 +16413,21 @@ async function handleApi(req, res, url) {
       ),
     ];
     if (teams.some(t => !knownTeams.has(t))) return fail(res, 400, 'unknownTeam', 'Unknown team');
+    /* F11: a guest invite carrying teams must not expose a second project
+       through a team-linked project — the team set is part of the guest's
+       effective scope from accept time onward. */
+    if (role === 'viewer' && teams.length) {
+      let projectsNow = [];
+      try {
+        const parsed = JSON.parse(ctx.ws.doc)?.data?.projects;
+        if (Array.isArray(parsed)) projectsNow = parsed;
+      } catch {
+        projectsNow = [];
+      }
+      const effective = [...new Set([inviteProject, ...guestScopedProjectIds(projectsNow, null, teams)].filter(Boolean))];
+      const teamShape = validateGuestInviteShape('viewer', effective);
+      if (teamShape) return fail(res, 400, teamShape.code, teamShape.message);
+    }
     /* [2026-11-07 D-49-5] Invite-carried scope is retired: the Phase 49
        sweep materialized stored scopes into project access lists and
        cleared the columns, so invites no longer validate, store or echo a
@@ -16076,8 +16602,29 @@ async function handleApi(req, res, url) {
        a stored viewer invite whose scope violates the one-project invariant
        is refused before any membership write (belt-and-braces — the create
        route refuses to mint one, but a legacy/crafted row must stay inert). */
+    let inviteWsDoc = null;
+    if (invite.workspace_id) {
+      const wsRow = await db.get('select doc from workspaces where id = ?', [invite.workspace_id]);
+      try {
+        inviteWsDoc = JSON.parse(wsRow?.doc || 'null');
+      } catch {
+        inviteWsDoc = null;
+      }
+    }
     if (invite.role === 'viewer') {
-      const shape = validateGuestInviteShape('viewer', invite.project ? [invite.project] : []);
+      /* F11: the accept-time re-derivation covers the invite's team set too —
+         a legacy/crafted viewer invite whose teams would expose a second
+         project stays inert. */
+      let inviteTeams = [];
+      try {
+        const parsed = JSON.parse(invite.teams || '[]');
+        if (Array.isArray(parsed)) inviteTeams = parsed;
+      } catch {
+        inviteTeams = [];
+      }
+      const projectsNow = Array.isArray(inviteWsDoc?.data?.projects) ? inviteWsDoc.data.projects : [];
+      const effective = [...new Set([invite.project, ...guestScopedProjectIds(projectsNow, null, inviteTeams)].filter(Boolean))];
+      const shape = validateGuestInviteShape('viewer', effective);
       if (shape) return fail(res, 403, shape.code, shape.message);
     }
     /* VIS-04 (D-50-8, T-50-06): the invite row is never trusted for
@@ -16087,15 +16634,8 @@ async function handleApi(req, res, url) {
        without consuming it — and BEFORE any account creation or membership
        write, so the refusal leaves no side effects. */
     {
-      const wsRow = invite.workspace_id ? await db.get('select doc from workspaces where id = ?', [invite.workspace_id]) : null;
       if (invite.project) {
-        let project;
-        try {
-          const currentDoc = JSON.parse(wsRow?.doc || 'null');
-          project = (Array.isArray(currentDoc?.data?.projects) ? currentDoc.data.projects : []).find(p => p?.id === invite.project) || null;
-        } catch {
-          project = null;
-        }
+        const project = (Array.isArray(inviteWsDoc?.data?.projects) ? inviteWsDoc.data.projects : []).find(p => p?.id === invite.project) || null;
         if (!project || project.allowInviteGuests !== true) {
           return fail(res, 403, 'inviteGuestToggleOff', 'Guest invites are no longer open for this project');
         }
@@ -16659,7 +17199,7 @@ async function handleWiki(req, res, url) {
    size-capped mid-stream. On overflow we keep draining the socket (WR-05) so
    the client actually receives the 413, then destroy the write stream and
    unlink the partial file. */
-function uploadBinary(req, dest, cap = MAX_UPLOAD) {
+function uploadBinary(req, dest, cap = MAX_UPLOAD, overflowError = null) {
   return new Promise((resolve, reject) => {
     const out = fs.createWriteStream(dest);
     /* A write in flight when we destroy the stream surfaces as an 'error' on
@@ -16704,7 +17244,7 @@ function uploadBinary(req, dest, cap = MAX_UPLOAD) {
       if (overflow) return; // keep draining
       size += chunk.length;
       if (size > cap) {
-        overflow = httpError(413, 'Upload too large', 'uploadTooLarge');
+        overflow = overflowError || httpError(413, 'Upload too large', 'uploadTooLarge');
         settle(overflow);
         return;
       }
@@ -16741,8 +17281,51 @@ async function handleUpload(req, res, slug) {
   if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
   const ctx = await requireWorkspace(req, res, slug, 'member');
   if (!ctx) return; // response already sent (404 workspaceNotFound / 403 readOnlyAccess)
-  const id = `${uploadTag(ctx.ws.id)}_${uid()}`; // [Phase 186 LOW-03] workspace-tagged mint
-  await uploadBinary(req, path.join(FILES_DIR, id));
+  /* F9 (run-2 audit server.js:handleUpload.files-unbounded-retention):
+     aggregate quota gate BEFORE any byte is accepted. Workspace usage is
+     measured from the tagged files on disk (all uploads count, referenced or
+     not, until reaped); member usage from upload_usage rows. Fail closed
+     when either measure is unavailable. */
+  const tag = uploadTag(ctx.ws.id);
+  const wsUsage = measureTaggedUploads({
+    filesDir: FILES_DIR,
+    tag,
+    warn: (name, code) => logWarn(`upload quota scan failed for ${name} (${code || 'unknown'})`),
+  });
+  if (!wsUsage) return fail(res, 503, 'uploadQuotaUnavailable', 'Upload quota unavailable');
+  let memUsage;
+  try {
+    memUsage = await db.get('select count(*) as n, coalesce(sum(bytes), 0) as bytes from upload_usage where workspace_id = ? and user_id = ?', [
+      ctx.ws.id,
+      ctx.user.id,
+    ]);
+  } catch (err) {
+    logWarn(`upload quota lookup failed: ${err?.message || err}`);
+    return fail(res, 503, 'uploadQuotaUnavailable', 'Upload quota unavailable');
+  }
+  const wsCount = wsUsage.count || 0;
+  const wsBytes = wsUsage.bytes || 0;
+  const memCount = Number(memUsage?.n || 0);
+  const memBytes = Number(memUsage?.bytes || 0);
+  if (wsCount >= UPLOAD_WS_MAX_FILES || memCount >= UPLOAD_MEMBER_MAX_FILES) {
+    return fail(res, 429, 'uploadQuotaExceeded', 'Upload quota exceeded');
+  }
+  const remaining = Math.min(UPLOAD_WS_QUOTA_BYTES - wsBytes, UPLOAD_MEMBER_QUOTA_BYTES - memBytes);
+  if (remaining <= 0) return fail(res, 429, 'uploadQuotaExceeded', 'Upload quota exceeded');
+  const id = `${tag}_${uid()}`; // [Phase 186 LOW-03] workspace-tagged mint
+  const cap = Math.min(MAX_UPLOAD, remaining);
+  const size = await uploadBinary(req, path.join(FILES_DIR, id), cap, cap < MAX_UPLOAD ? httpError(429, 'Upload quota exceeded', 'uploadQuotaExceeded') : null);
+  try {
+    await db.run('insert into upload_usage (id, workspace_id, user_id, bytes, created_at) values (?,?,?,?,?)', [id, ctx.ws.id, ctx.user.id, size, now()]);
+  } catch (err) {
+    logWarn(`upload usage record failed: ${err?.message || err}`);
+    try {
+      fs.unlinkSync(path.join(FILES_DIR, id));
+    } catch {
+      /* best-effort cleanup */
+    }
+    return fail(res, 503, 'uploadQuotaUnavailable', 'Upload quota unavailable');
+  }
   json(res, 200, { id }); // metadata record flows through the existing doc channel
 }
 

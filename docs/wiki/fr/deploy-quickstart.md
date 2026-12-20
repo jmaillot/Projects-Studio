@@ -91,6 +91,10 @@ TRUST_PROXY=true
 # Nombre de proxies qui ajoutent X-Forwarded-For devant l’application
 # (défaut 1 ; entier de 1 à 10). Voir Reverse Proxy, DNS & Domains.
 TRUST_PROXY_HOPS=1
+# Pairs de socket autorisés à fournir X-Forwarded-* (IP/CIDR séparés par des
+# virgules ; vide = boucle locale uniquement — listez l’IP/le sous-réseau du
+# conteneur Traefik derrière Docker).
+TRUST_PROXY_IPS=
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
 # La 2FA et les clés API MCP restent indisponibles tant que cette valeur est

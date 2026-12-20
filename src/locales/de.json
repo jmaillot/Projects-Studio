@@ -1861,6 +1861,8 @@
   "err.noWorkspaceReady": "Kein Arbeitsbereich verfügbar",
   "err.bodyTooLarge": "Anfragekörper zu groß",
   "err.uploadTooLarge": "Datei zu groß",
+  "err.uploadQuotaExceeded": "Upload-Kontingent überschritten",
+  "err.uploadQuotaUnavailable": "Upload-Kontingent nicht verfügbar",
   "err.fileNotFound": "Datei nicht gefunden",
   "err.fileNotOwned": "Diese Datei gehört zu einem anderen Arbeitsbereich",
   "err.invalidLogo": "Laden Sie ein Bild im Format png, jpg oder svg hoch",

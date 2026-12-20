@@ -69,9 +69,12 @@ proxy that terminates TLS and forwards to it works, provided it:
   spoof the throttles **provided `TRUST_PROXY_HOPS` never exceeds the number of proxies
   that actually append**: over-counting lets a client pad its own `X-Forwarded-For` so
   the selector lands on a client-supplied entry, while under-counting is safe (it falls
-  back to the nearer proxy's address, a shared budget). The proxy must overwrite
-  `X-Forwarded-Host` and `X-Forwarded-Proto` (not append them) — the app reads their
-  first value;
+  back to the nearer proxy's address, a shared budget). Forwarded headers are also
+  gated on the socket peer via `TRUST_PROXY_IPS` (comma-separated IPs/CIDRs; empty =
+  loopback only) — on the shared Docker `traefik` network list the Traefik container
+  IP/subnet, or co-attached workloads could spoof `X-Forwarded-*`. The proxy must
+  overwrite `X-Forwarded-Host` and `X-Forwarded-Proto` (not append them) — the app
+  reads their first value;
 - does not buffer `GET /mcp` when the client asks for `text/event-stream` — that stream
   stays open to push MCP notifications, and a buffering proxy stalls it.
 
@@ -265,6 +268,17 @@ front of the app. Behind a proxy without the opt-in, the login throttle keys on 
 address (a shared budget) and the `Secure` cookie flag is no longer detected from the
 request headers. The bundled docker-compose file now defaults `TRUST_PROXY` to false,
 so `TRUST_PROXY=true` is an explicit `.env` opt-in needed by the Traefik deployment.
+
+`TRUST_PROXY_IPS` is the socket-peer allowlist for forwarded-header trust:
+comma-separated IP literals or CIDRs (IPv4/IPv6); unset or empty trusts only
+loopback (`127.0.0.0/8`, `::1/128`), and any invalid entry refuses to boot. Even
+with `TRUST_PROXY=true`, a request whose peer is not on this list has all
+`X-Forwarded-*` headers ignored. Behind the bundled Docker `traefik` network the
+peer is the Traefik container address (not loopback), so set the Traefik
+container IP or network CIDR in `TRUST_PROXY_IPS` (e.g. `172.18.0.2` or
+`172.18.0.0/16`); this prevents any other co-attached container on that shared
+external network from spoofing forwarded identity. Prefer a private network
+shared only by the app and Traefik where possible.
 
 `TRUST_PROXY_HOPS` (default `1`) names the number of trusted proxies that append
 `X-Forwarded-For` in front of the container. It accepts an integer from 1 to 10; any

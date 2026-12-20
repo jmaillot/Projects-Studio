@@ -253,7 +253,7 @@ test('NV4 seal files map is driven from PINNED_INPUTS', async () => {
     );
 
     // omitted .planning pinned input
-    const planningKey = '.planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs';
+    const planningKey = '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs';
     const withoutPlanning = { ...base };
     delete withoutPlanning.files[planningKey];
     fs.writeFileSync(sealPath, JSON.stringify(withoutPlanning));

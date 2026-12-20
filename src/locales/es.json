@@ -1861,6 +1861,8 @@
   "err.noWorkspaceReady": "No hay ningún espacio de trabajo disponible",
   "err.bodyTooLarge": "Cuerpo de la solicitud demasiado grande",
   "err.uploadTooLarge": "Archivo demasiado grande",
+  "err.uploadQuotaExceeded": "Cuota de carga superada",
+  "err.uploadQuotaUnavailable": "Cuota de carga no disponible",
   "err.fileNotFound": "Archivo no encontrado",
   "err.fileNotOwned": "Este archivo pertenece a otro espacio de trabajo",
   "err.invalidLogo": "Sube una imagen png, jpg o svg",

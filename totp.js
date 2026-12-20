@@ -10,10 +10,11 @@
 //   an earlier-window code is refused.
 // - D-54: otpauth URI identity is
 //   otpauth://totp/Projects Studio:<encodeURIComponent(email)>?secret=…&issuer=Projects Studio&algorithm=SHA1&digits=6&period=30
-// - D-51: recovery codes are lowercase hex xxxx-xxxx, hashed whole — never
-//   encrypted (D-09 — survive MASTER_KEY loss). Storage is format-tagged:
-//   new rows carry salted scrypt (LOW-04, D-05); legacy unsalted sha256 rows
-//   verify until consumed (D-06).
+// - D-51 / F12 (run-2 audit): recovery codes are lowercase hex grouped in
+//   dash-separated 4-char blocks, 128-bit (32 hex chars) after F12, hashed
+//   whole — never encrypted (D-09 — survive MASTER_KEY loss). Storage is
+//   format-tagged: only salted scrypt rows verify (LOW-04, D-05); legacy
+//   unsalted sha256 rows are inert and invalidated at boot (F12).
 // - Secrets and otpauth URIs are never logged (T-16-07).
 import crypto from 'node:crypto';
 
@@ -86,10 +87,12 @@ export function buildOtpauthUri(email, secretB32) {
   return `otpauth://totp/${label}?secret=${secretB32}&issuer=Projects Studio&algorithm=SHA1&digits=6&period=30`;
 }
 
-// D-51: 4 random bytes → 8 lowercase hex chars → dash-grouped xxxx-xxxx.
+// D-51 / F12 (run-2 audit): 16 random bytes (128-bit) → 32 lowercase hex
+// chars → dash-grouped xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx. The old
+// 4-byte shape (2^32 space) was offline-recoverable from an unsalted digest.
 export function generateRecoveryCode() {
-  const hex = crypto.randomBytes(4).toString('hex');
-  return `${hex.slice(0, 4)}-${hex.slice(4)}`;
+  const hex = crypto.randomBytes(16).toString('hex');
+  return hex.match(/.{4}/g).join('-');
 }
 
 // Pitfall 6 — the ONE normalization, used identically at generation-hash
@@ -112,36 +115,31 @@ export const hashRecoveryCode = normalized => {
   return `scrypt$16384$8$1$${salt.toString('base64')}$${key.toString('base64')}`;
 };
 
-/* LOW-04 (D-05/D-06) verify: format-tagged discrimination, mirroring
-   server.js verifyPassword. `scrypt$` rows derive under the STORED N/r/p
-   params (Pitfall 5) with the 128MB maxmem guard, compared via
-   timingSafeEqual. Anything else is a legacy bare sha256 hex row — verified
-   with a length guard before timingSafeEqual (Pitfall 4) so malformed or
-   foreign-format digests return false instead of throwing. Unsalted rows
-   stay verifiable until naturally consumed at the burn (D-06 — no boot
-   invalidation sweep). Callers MUST pass normalizeRecoveryCode output (the
-   ONE normalization, Pitfall 6); the stored hash is of the normalized code. */
+/* LOW-04 (D-05) verify: format-tagged discrimination, mirroring server.js
+   verifyPassword. `scrypt$` rows derive under the STORED N/r/p params
+   (Pitfall 5) with the 128MB maxmem guard, compared via timingSafeEqual.
+   ANYTHING else (legacy bare sha256 hex, malformed or foreign digests) is
+   rejected — F12 (run-2 audit): unsalted 32-bit-space digests must never
+   authorize login again; the boot sweep marks legacy rows used so they also
+   leave the remaining count. Callers MUST pass normalizeRecoveryCode output
+   (the ONE normalization, Pitfall 6); the stored hash is of the normalized
+   code. */
 export const verifyRecoveryCode = (normalized, stored) => {
   const s = String(stored);
-  if (s.startsWith('scrypt$')) {
-    try {
-      const [, n, r, p, salt, key] = s.split('$');
-      const want = Buffer.from(key, 'base64');
-      const got = crypto.scryptSync(normalized, Buffer.from(salt, 'base64'), want.length, {
-        N: Number(n),
-        r: Number(r),
-        p: Number(p),
-        maxmem: 128 * 1024 * 1024,
-      });
-      return got.length === want.length && crypto.timingSafeEqual(got, want);
-    } catch {
-      return false;
-    }
+  if (!s.startsWith('scrypt$')) return false;
+  try {
+    const [, n, r, p, salt, key] = s.split('$');
+    const want = Buffer.from(key, 'base64');
+    const got = crypto.scryptSync(normalized, Buffer.from(salt, 'base64'), want.length, {
+      N: Number(n),
+      r: Number(r),
+      p: Number(p),
+      maxmem: 128 * 1024 * 1024,
+    });
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
+  } catch {
+    return false;
   }
-  // legacy unsalted sha256 hex (D-06)
-  const want = Buffer.from(s, 'hex');
-  const got = Buffer.from(sha256hex(normalized), 'hex');
-  return want.length === got.length && crypto.timingSafeEqual(want, got);
 };
 
 // 20 random bytes (160-bit) → unpadded uppercase Base32 (32 chars), the

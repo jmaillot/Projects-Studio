@@ -64,8 +64,8 @@ test('IN-03: pre-existing db.tx bodies thread the tx scope and emit after commit
   assert.equal([...gs.matchAll(/db\.tx\(async \(\) => \{/g)].length, 0, 'the group-sync tx never opens scope-less — IN-03');
   assert.equal(
     [...gs.matchAll(/scope\.run\(/g)].length,
-    3,
-    'all three group-sync writes (memberships delete, team_members delete, audit insert) ride the tx scope — IN-03',
+    4,
+    'all four group-sync writes (memberships delete, team_members delete, email_outbox dead-letter from F6, audit insert) ride the tx scope — IN-03',
   );
   assert.match(
     gs,

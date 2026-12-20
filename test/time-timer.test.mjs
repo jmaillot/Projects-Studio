@@ -986,3 +986,21 @@ test('low09 switch-away gate: switching from a now-denied timer to an allowed ta
 });
 
 /* ---- 172-04 Task 3: full-suite gate ---- */
+
+/* NV6 (run-2 audit server.js:timerCommitDoc.unconditional-doc-overwrite):
+   the timer doc commit must carry the revision predicate (same authority as
+   updateDoc / the doc-PUT funnel) and throw 409 workspaceChanged when the
+   UPDATE matches zero rows — otherwise a PostgreSQL READ COMMITTED timer
+   stop/switch silently overwrites a concurrent document edit. */
+test('NV6: timerCommitDoc is revision-guarded and throws workspaceChanged on zero rows', () => {
+  const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const start = src.indexOf('async function timerCommitDoc(');
+  assert.ok(start !== -1, 'timerCommitDoc must exist');
+  const body = src.slice(start, src.indexOf('\n}\n', start) + 3);
+  assert.match(
+    body,
+    /update workspaces set doc = \?, revision = revision \+ 1, updated_at = \? where id = \? and revision = \?/,
+    'timerCommitDoc must predicate on revision',
+  );
+  assert.match(body, /if \(!res\.changes\) throw timerKeyedError\('workspaceChanged'/, 'zero-row UPDATE must throw workspaceChanged (409)');
+});

@@ -263,3 +263,17 @@ test('69-01: the 3-level tree exports flat DFS rows with dotted keys and no outl
   assert.ok(lines[order[2]].includes('Sub A.1 (deepest)'), 'the deepest row carries its own title');
   assert.ok(!/outline|level/i.test(lines[0]), 'the CSV header carries no outline/level column (flat by design)');
 });
+
+/* =====================================================================
+   NV8 (run-2 audit src/export/csv.js:RISKY-tab-cr-miss): Excel also
+   evaluates formulas after leading TAB / CR / LF, so RISKY neutralises
+   those prefixes with the same leading apostrophe as = + - @.
+   ===================================================================== */
+test('NV8: tab-, CR- and LF-prefixed formulas get the leading apostrophe', () => {
+  const cases = ['\t=1+1', '\r+2+2', '\n-3+3', '\t@SUM(A1)'];
+  for (const raw of cases) {
+    const csv = toCsv({ columns: [{ key: 'k', label: 'H' }], rows: [{ k: raw }] }).replace(/^\uFEFF/, '');
+    const dataLine = csv.split('\r\n')[1] ?? '';
+    assert.ok(dataLine.includes("'" + raw), `expected ${JSON.stringify(raw)} neutralised with a leading apostrophe, got ${JSON.stringify(dataLine)}`);
+  }
+});

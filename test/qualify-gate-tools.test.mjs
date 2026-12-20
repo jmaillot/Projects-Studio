@@ -313,7 +313,7 @@ test('CLI: each negative fixture is refused for its own reason (exit 1)', async 
     { file: 'foreign-kind', args: ['--lane', 'flk-04'], want: "outside the flk-04 lane's allowlist" },
   ];
   for (const c of cases) {
-    const r = await runProofGate([...c.args, '--file', path.join(FIXTURES, `${c.file}.jsonl`)]);
+    const r = await runProofGate([...c.args, '--candidate', 'a'.repeat(64), '--file', path.join(FIXTURES, `${c.file}.jsonl`)]);
     assert.equal(r.code, 1, `${c.file}: expected exit 1, got ${r.code}\n${r.err}`);
     assert.ok(r.err.includes('PROOF_GATE_REFUSED'), `${c.file}: ${r.err}`);
     assert.ok(r.err.includes(c.want), `${c.file}: expected "${c.want}" in:\n${r.err}`);
@@ -343,7 +343,7 @@ test('CLI: --help prints the pinned surface (bar flags + --audit) and exits 0', 
 test('CLI: missing --file is a usage problem (exit 2), unknown lane refused (exit 2)', async () => {
   const noFile = await runProofGate(['--lane', 'flk-04']);
   assert.equal(noFile.code, 2);
-  const badLane = await runProofGate(['--lane', 'nope', '--file', 'x.jsonl']);
+  const badLane = await runProofGate(['--lane', 'nope', '--file', 'x.jsonl', '--candidate', 'a'.repeat(64)]);
   assert.equal(badLane.code, 2);
 });
 
@@ -480,7 +480,7 @@ test('aggregate mode refuses when a lane file is short of 20-per-cohort', async 
 
 test('dispatch contract: without the leading `proof` token the same argv is lane mode', async () => {
   const fixture = path.join(FIXTURES, 'nineteen-of-twenty.jsonl');
-  const code = await proofGateMain(['--lane', 'flk-04', '--file', fixture, '--require-20-first-attempt']);
+  const code = await proofGateMain(['--lane', 'flk-04', '--file', fixture, '--candidate', 'a'.repeat(64), '--require-20-first-attempt']);
   assert.equal(code, 1);
   const badVerb = await proofGateMain(['proof']);
   assert.equal(badVerb, 2); // aggregate mode with no --audit/--candidate → usage
@@ -1011,6 +1011,15 @@ test('WR-01 hardening: lane mode validates --candidate exactly like aggregate mo
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('NV3: lane mode requires --candidate — omitting it is a usage refusal (exit 2), never PROOF_GATE_OK', async () => {
+  const fixture = path.join(FIXTURES, 'retry-marker.jsonl');
+  const omitted = await runProofGate(['--lane', 'flk-04', '--file', fixture]);
+  assert.equal(omitted.code, 2, 'omitted --candidate is a usage problem (exit 2)');
+  assert.ok(!omitted.out.includes('PROOF_GATE_OK'), 'no green verdict is printed without a candidate identity');
+  assert.match(omitted.err, /missing required flag\(s\): --candidate <sha>/);
+  assert.match(omitted.err, /usage: node scripts\/qualify\/proof-gate\.mjs[^]*--candidate <sha>/);
+});
+
 test('WR-02 hardening: reconciliation matches PARSED allowance entries only — a delta named only in a comment is refused', () => {
   // The real sealed shape: one allowance entry text IS one full skip name
   // (a name may itself contain " + " — entries are never tokenized).
@@ -1106,7 +1115,7 @@ test('REVIEW-01: --require-no-retries is rejected and the retry-marker refusal s
   assert.ok(!help.out.includes('require-no-retries'), '--help must not advertise the removed flag');
   // (3) The structural refusal survives the knob's removal: the same
   // fixture with NO flag at all is still refused with the same reason.
-  const refused = await runProofGate(['--lane', 'flk-04', '--file', fixture]);
+  const refused = await runProofGate(['--lane', 'flk-04', '--file', fixture, '--candidate', 'a'.repeat(64)]);
   assert.equal(refused.code, 1, `expected exit 1, got ${refused.code}\n${refused.err}`);
   assert.ok(refused.err.includes('PROOF_GATE_REFUSED'), refused.err);
   assert.ok(refused.err.includes('replaced marker present'), `expected "replaced marker present" in:\n${refused.err}`);

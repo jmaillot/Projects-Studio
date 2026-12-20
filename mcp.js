@@ -1326,7 +1326,7 @@ export function createMcp(deps) {
         team: { t: 's', req: true, max: 60 },
       },
       run: async (ctx, a) => {
-        canWrite(ctx);
+        requireTeamAdmin(ctx);
         let removed = null;
         await writeDoc(ctx.ws, async d => {
           const defs = Array.isArray(d.data.teams) ? d.data.teams : [];
@@ -1334,10 +1334,20 @@ export function createMcp(deps) {
           if (!tm) throw toolError(`Team not found: ${a.team} — use a team id or exact name (see list_teams)`);
           removed = { id: tm.id, name: tm.name };
           // T-28-05 order: purge the authority rows BEFORE the definition disappears.
-          db.run('delete from team_members where workspace_id = ? and team_id = ?', [ctx.ws.id, tm.id]);
+          // F3 (run-2 audit): directory-synced `group:%` rows are the sync
+          // cell's property (same immunity as REST members/:uid/teams) and
+          // must survive a manual team deletion; the delete is awaited so it
+          // commits inside the same tx as the definition removal.
+          await db.run("delete from team_members where workspace_id = ? and team_id = ? and (provenance is null or provenance not like 'group:%')", [
+            ctx.ws.id,
+            tm.id,
+          ]);
           d.data.teams = defs.filter(t => t !== tm);
-          // Mirror the client delTeam: unlink the team from every project.
+          // Mirror the client delTeam: unlink the team from every project the
+          // actor manages (admin/owner or project lead — mergeClientDoc pin).
           for (const p of projectsOf(d)) {
+            const canManage = (ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin || (p.lead && p.lead === ctx.membership.member_id);
+            if (!canManage) continue;
             if (Array.isArray(p.teams) && p.teams.includes(tm.id)) p.teams = p.teams.filter(x => x !== tm.id);
           }
         });
@@ -1352,7 +1362,7 @@ export function createMcp(deps) {
         member: { t: 's', req: true, max: 200 },
       },
       run: async (ctx, a) => {
-        canWrite(ctx);
+        requireTeamAdmin(ctx);
         const target = await resolveMembership(ctx, a.member);
         const doc = await loadDoc(ctx.ws);
         const tm = (Array.isArray(doc?.data?.teams) ? doc.data.teams : []).find(
@@ -1376,14 +1386,17 @@ export function createMcp(deps) {
         member: { t: 's', req: true, max: 200 },
       },
       run: async (ctx, a) => {
-        canWrite(ctx);
+        requireTeamAdmin(ctx);
         const target = await resolveMembership(ctx, a.member);
         const doc = await loadDoc(ctx.ws);
         const tm = (Array.isArray(doc?.data?.teams) ? doc.data.teams : []).find(
           t => t?.id === a.team || (t?.name || '').toLowerCase() === a.team.toLowerCase(),
         );
         if (!tm) throw toolError(`Team not found: ${a.team} — use a team id or exact name (see list_teams)`);
-        await db.run('delete from team_members where workspace_id = ? and team_id = ? and user_id = ?', [ctx.ws.id, tm.id, target.user_id]);
+        await db.run(
+          "delete from team_members where workspace_id = ? and team_id = ? and user_id = ? and (provenance is null or provenance not like 'group:%')",
+          [ctx.ws.id, tm.id, target.user_id],
+        );
         return { removed: true, team: tm.id, member: target.member_id };
       },
     },
@@ -3474,6 +3487,14 @@ export function createMcp(deps) {
   const canWrite = ctx => {
     if (ctx.scope !== 'write') throw toolError('This API key is read-only. Create a read+write key in Settings to allow mutations.');
     if ((ROLE_RANK[ctx.membership.role] || 0) < ROLE_RANK.member) throw toolError('Viewers cannot modify this workspace. Ask an administrator.');
+  };
+
+  /* F3 (run-2 audit mcp.js:add_team_member.member-write-skips-admin-team-membership-gate):
+     team membership authority mirrors REST PUT /members/:uid/teams — an
+     admin or owner, never a plain member. */
+  const requireTeamAdmin = ctx => {
+    canWrite(ctx);
+    if ((ROLE_RANK[ctx.membership.role] || 0) < ROLE_RANK.admin) throw toolError('Only workspace admins and owners can manage teams');
   };
 
   /* Same rule as the web client (store.js canManageProject): workspace

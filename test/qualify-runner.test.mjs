@@ -22,18 +22,22 @@ import { fileURLToPath } from 'node:url';
 
 import { assertRedacted } from '../scripts/qualify/retire.mjs';
 import * as proofGate from '../scripts/qualify/proof-gate.mjs';
+import { PINNED_INPUTS } from '../scripts/qualify/seal-candidate.mjs';
 
 import {
   LANE_DEFAULTS,
   appendRows,
   buildFlk06Attest,
   buildFlk06LoadRow,
+  buildLaneTreeAttest,
   buildSlotInvocation,
   executeSlot,
   getCaseLock,
+  laneIdentityProblems,
   main,
   parseTapSummary,
   resolveLaneTargets,
+  runLane,
   scrubLaneEnv,
   slugifyCohort,
   tapSingleCaseProblem,
@@ -568,94 +572,115 @@ test('flk-06 load-liveness (Q9 Route A): the proof-load row shape is green, dura
 
 /* ── Q11 Route A regression: --slot-start offset ────────────────────────
  * (a) default invocation records attempt = slot exactly as before (1..n);
- * (b) --slot-start 3 over 2 slots records attempts 3,4. Real wal-02 seq
- * slots against a temp rows/out tree — the honest proof of the loop
- * offset, at candidate 'q11-regress' (40-hex validation-only).
- * NOTE: the outer `node --test` process carries NODE_TEST_CONTEXT, which
- * the grandchild inherits and refuses (inner run() skipped); these
- * regression slots must run exactly like the CLI batches — the var is
- * deleted for the duration and restored after, lane-runner itself is
- * untouched (T-167-14: no instrument churn for a test-only concern). */
-async function q11Main(argv) {
+ * (b) --slot-start 3 over 2 slots records attempts 3,4. NV3: lane-runner now
+ * binds the executed tree to the sealed candidate before every slot, so the
+ * regression runs against a committed fixture repo (PINNED_INPUTS seeded, a
+ * minimal wal trace test, and a matching 167-SEAL.json) with explicit root —
+ * never the working tree. Outputs land OUTSIDE the fixture repo so its
+ * untracked-file check stays clean between slots. */
+function walFixtureRepo() {
+  const dir = tmp();
+  const git = args => spawnSync('git', ['-c', 'user.email=t@test.local', '-c', 'user.name=t', ...args], { cwd: dir, encoding: 'utf8' });
+  assert.equal(git(['init', '-q']).status, 0);
+  const walTest = [
+    "import fs from 'node:fs';",
+    "import test from 'node:test';",
+    "test('fake wal slot', () => {",
+    '  const out = process.env.GSD_WAL_TRACE_OUT;',
+    "  if (!out) throw new Error('GSD_WAL_TRACE_OUT missing');",
+    "  const rec = { outcome: 'normal', backend: 'sqlite', freshReader: { count: 1 }, heldReader: { afterTxEnd: 1 }, writerApiConfirmedRow: true, freshReaderSawCommittedRow: true };",
+    "  fs.appendFileSync(out, JSON.stringify(rec) + '\\n');",
+    '});',
+  ].join('\n');
+  for (const rel of PINNED_INPUTS) {
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, rel === 'test/wal-visibility-trace.test.mjs' ? walTest : `// fixture ${rel}\n`);
+  }
+  assert.equal(git(['add', '-A']).status, 0);
+  assert.equal(git(['commit', '-qm', 'fixture candidate']).status, 0);
+  const head = git(['rev-parse', 'HEAD']).stdout.trim();
+  const tree = git(['rev-parse', 'HEAD^{tree}']).stdout.trim();
+  const sealPath = path.join(dir, '.planning', 'milestones', 'v3.24-phases', '167-integrated-qualification-ledger-closure', 'evidence', '167-SEAL.json');
+  fs.mkdirSync(path.dirname(sealPath), { recursive: true });
+  fs.writeFileSync(sealPath, JSON.stringify({ candidateSha: head, treeSha: tree }));
+  return { dir, head, tree, sealPath, git };
+}
+
+async function runWalFixture(argvLane, slots, extra = {}) {
   const saved = process.env.NODE_TEST_CONTEXT;
   delete process.env.NODE_TEST_CONTEXT;
+  const fixture = walFixtureRepo();
+  const evidenceDir = tmp();
   try {
-    return await main(argv);
+    const rows = path.join(evidenceDir, 'rows.jsonl');
+    const out = path.join(evidenceDir, 'out');
+    const code = await runLane({
+      lane: 'wal-02',
+      slots,
+      mode: 'seq',
+      candidateSha: fixture.head,
+      rowsAbs: rows,
+      outAbs: out,
+      root: fixture.dir,
+      ...extra,
+    });
+    return { code, rows, out, fixture, evidenceDir };
   } finally {
     if (saved !== undefined) process.env.NODE_TEST_CONTEXT = saved;
   }
 }
 
 test('lane-runner --slot-start: default invocation records attempt=slot exactly as before', async () => {
-  const dir = tmp();
-  const rows = path.join(dir, 'rows.jsonl');
-  const code = await q11Main([
-    '--lane',
-    'wal-02',
-    '--slots',
-    '2',
-    '--cohort',
-    'q11-default',
-    '--mode',
-    'seq',
-    '--candidate',
-    '1'.repeat(40),
-    '--rows',
-    rows,
-    '--out',
-    path.join(dir, 'out'),
-  ]);
-  assert.equal(code, 0, 'default two-slot seq batch is green');
-  const proofs = fs
-    .readFileSync(rows, 'utf8')
-    .trim()
-    .split('\n')
-    .map(JSON.parse)
-    .filter(r => r.kind === 'proof');
-  assert.deepEqual(
-    proofs.map(r => r.attempt),
-    [1, 2],
-    'attempt = slot, unchanged from the pinned CLI',
-  );
-  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-default', '1', 'wal-trace.jsonl')));
-  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-default', '2', 'wal-trace.jsonl')));
+  const { code, rows, out, fixture, evidenceDir } = await runWalFixture(null, 2, { cohort: 'q11-default' });
+  try {
+    assert.equal(code, 0, 'default two-slot seq batch is green');
+    const proofs = fs
+      .readFileSync(rows, 'utf8')
+      .trim()
+      .split('\n')
+      .map(JSON.parse)
+      .filter(r => r.kind === 'proof');
+    assert.deepEqual(
+      proofs.map(r => r.attempt),
+      [1, 2],
+      'attempt = slot, unchanged from the pinned CLI',
+    );
+    for (const r of proofs) {
+      assert.equal(r.candidateSha, fixture.head);
+      assert.equal(r.attest.candidateHead, fixture.head, 'NV3: each outcome row carries the bound tree attestation');
+      assert.equal(r.attest.treeSha, fixture.tree);
+      assert.equal(r.attest.treeClean, true);
+    }
+    assert.ok(fs.existsSync(path.join(out, 'q11-default', '1', 'wal-trace.jsonl')));
+    assert.ok(fs.existsSync(path.join(out, 'q11-default', '2', 'wal-trace.jsonl')));
+  } finally {
+    fs.rmSync(fixture.dir, { recursive: true, force: true });
+    fs.rmSync(evidenceDir, { recursive: true, force: true });
+  }
 });
 
 test('lane-runner --slot-start 3 over 2 slots records attempts 3,4 (per-slot fresh-container cohorts)', async () => {
-  const dir = tmp();
-  const rows = path.join(dir, 'rows.jsonl');
-  const code = await q11Main([
-    '--lane',
-    'wal-02',
-    '--slots',
-    '2',
-    '--slot-start',
-    '3',
-    '--cohort',
-    'q11-offset',
-    '--mode',
-    'seq',
-    '--candidate',
-    '1'.repeat(40),
-    '--rows',
-    rows,
-    '--out',
-    path.join(dir, 'out'),
-  ]);
-  assert.equal(code, 0, 'offset two-slot seq batch is green');
-  const proofs = fs
-    .readFileSync(rows, 'utf8')
-    .trim()
-    .split('\n')
-    .map(JSON.parse)
-    .filter(r => r.kind === 'proof');
-  assert.deepEqual(
-    proofs.map(r => r.attempt),
-    [3, 4],
-    'attempt = the actual slot index k..k+n-1',
-  );
-  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-offset', '3', 'wal-trace.jsonl')));
-  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-offset', '4', 'wal-trace.jsonl')));
+  const { code, rows, out, fixture, evidenceDir } = await runWalFixture(null, 2, { cohort: 'q11-offset', slotStart: 3 });
+  try {
+    assert.equal(code, 0, 'offset two-slot seq batch is green');
+    const proofs = fs
+      .readFileSync(rows, 'utf8')
+      .trim()
+      .split('\n')
+      .map(JSON.parse)
+      .filter(r => r.kind === 'proof');
+    assert.deepEqual(
+      proofs.map(r => r.attempt),
+      [3, 4],
+      'attempt = the actual slot index k..k+n-1',
+    );
+    assert.ok(fs.existsSync(path.join(out, 'q11-offset', '3', 'wal-trace.jsonl')));
+    assert.ok(fs.existsSync(path.join(out, 'q11-offset', '4', 'wal-trace.jsonl')));
+  } finally {
+    fs.rmSync(fixture.dir, { recursive: true, force: true });
+    fs.rmSync(evidenceDir, { recursive: true, force: true });
+  }
 });
 
 test('lane-runner --slot-start: usage documents the flag; non-integer / zero offsets exit 2', async () => {
@@ -727,8 +752,92 @@ test('buildFlk06Attest binds candidateHead to HEAD and attested file bytes to th
     assert.throws(() => buildFlk06Attest('a'.repeat(64), { root: dir, files }), /40-hex git candidate commit/);
 
     fs.writeFileSync(path.join(dir, 'server.js'), 'export const x = 2;\n');
-    assert.throws(() => buildFlk06Attest(head, { root: dir, files }), /attested files differ from candidate/);
+    assert.throws(() => buildFlk06Attest(head, { root: dir, files }), /working tree differs from candidate|attested files differ from candidate/);
+    /* NV3: drift in a dependency OUTSIDE the three attested files refuses too. */
+    assert.equal(git(['checkout', '--', 'server.js']).status, 0);
+    fs.writeFileSync(path.join(dir, 'untracked-dep.js'), 'drift\n');
+    assert.throws(() => buildFlk06Attest(head, { root: dir, files }), /untracked or modified files outside \.planning/);
+    fs.rmSync(path.join(dir, 'untracked-dep.js'));
+    fs.writeFileSync(path.join(dir, 'other-dep.js'), 'x\n');
+    assert.equal(git(['add', 'other-dep.js']).status, 0);
+    assert.equal(git(['commit', '-qm', 'move head']).status, 0);
+    assert.throws(() => buildFlk06Attest(head, { root: dir, files }), /HEAD .* is not candidate/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('NV3: laneIdentityProblems binds HEAD, seal, clean tree and pinned inputs for flk-04/wal-02', () => {
+  const fixture = walFixtureRepo();
+  try {
+    const ok = laneIdentityProblems(fixture.head, { root: fixture.dir });
+    assert.equal(ok.ok, true, `clean fixture binds: ${JSON.stringify(ok.problems)}`);
+    assert.equal(ok.treeSha, fixture.tree);
+
+    // non-40-hex candidate refuses
+    const hex64 = laneIdentityProblems('a'.repeat(64), { root: fixture.dir });
+    assert.equal(hex64.ok, false);
+    assert.ok(hex64.problems.some(p => p.includes('40-hex')));
+
+    // HEAD mismatch refuses (fabricated candidate)
+    const wrongHead = laneIdentityProblems('f'.repeat(40), { root: fixture.dir });
+    assert.equal(wrongHead.ok, false);
+    assert.ok(wrongHead.problems.some(p => p.includes('does not resolve to a commit tree')) || wrongHead.problems.some(p => p.includes('is not candidate')));
+
+    // dirty tracked non-.planning file refuses
+    fs.writeFileSync(path.join(fixture.dir, 'server.js'), '// drifted\n');
+    const dirty = laneIdentityProblems(fixture.head, { root: fixture.dir });
+    assert.equal(dirty.ok, false);
+    assert.ok(dirty.problems.some(p => p.includes('working tree differs from candidate')));
+    assert.ok(dirty.problems.some(p => p.includes('pinned inputs differ from candidate')));
+    fixture.git(['checkout', '--', 'server.js']);
+
+    // untracked dependency refuses
+    fs.writeFileSync(path.join(fixture.dir, 'extra-dep.js'), 'x\n');
+    const untracked = laneIdentityProblems(fixture.head, { root: fixture.dir });
+    assert.equal(untracked.ok, false);
+    assert.ok(untracked.problems.some(p => p.includes('untracked or modified files exist outside .planning')));
+    fs.rmSync(path.join(fixture.dir, 'extra-dep.js'));
+
+    // modified archived .planning preload (pinned input) refuses
+    const preload = PINNED_INPUTS.find(rel => rel.includes('upload-preload.mjs'));
+    fs.appendFileSync(path.join(fixture.dir, preload), '// drift\n');
+    const pinnedDrift = laneIdentityProblems(fixture.head, { root: fixture.dir });
+    assert.equal(pinnedDrift.ok, false);
+    assert.ok(pinnedDrift.problems.some(p => p.includes('pinned inputs differ from candidate')));
+    fixture.git(['checkout', '--', preload]);
+
+    // absent seal refuses
+    fs.rmSync(fixture.sealPath);
+    const noSeal = laneIdentityProblems(fixture.head, { root: fixture.dir });
+    assert.equal(noSeal.ok, false);
+    assert.ok(noSeal.problems.some(p => p.includes('seal record is absent')));
+  } finally {
+    fs.rmSync(fixture.dir, { recursive: true, force: true });
+  }
+});
+
+test('NV3: buildLaneTreeAttest throws on a drifted tree; runLane refuses before spawning a red row', async () => {
+  const fixture = walFixtureRepo();
+  const evidenceDir = tmp();
+  try {
+    assert.throws(() => buildLaneTreeAttest('f'.repeat(40), { root: fixture.dir }), /lane identity refused/);
+    fs.writeFileSync(path.join(fixture.dir, 'drift.js'), 'x\n');
+    const rows = path.join(evidenceDir, 'rows.jsonl');
+    const code = await runLane({
+      lane: 'wal-02',
+      slots: 1,
+      cohort: 'nv3-drift',
+      mode: 'seq',
+      candidateSha: fixture.head,
+      rowsAbs: rows,
+      outAbs: path.join(evidenceDir, 'out'),
+      root: fixture.dir,
+    });
+    assert.equal(code, 1, 'a drifted tree is an honest refusal (exit 1)');
+    assert.equal(fs.existsSync(rows), false, 'no outcome row is appended for a refused tree');
+  } finally {
+    fs.rmSync(fixture.dir, { recursive: true, force: true });
+    fs.rmSync(evidenceDir, { recursive: true, force: true });
   }
 });

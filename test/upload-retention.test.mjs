@@ -309,3 +309,54 @@ test('med09 wiring: server.js runs the sweep at boot and on an unref-d 24h inter
   const unrefAt = src.indexOf('.unref()', intervalAt);
   assert.ok(unrefAt > -1 && unrefAt - intervalAt < 1200, 'the sweep interval must be unref-d');
 });
+
+/* F9 (run-2 audit): aggregate upload quotas — workspace and member, count and
+   bytes — refuse with 429 uploadQuotaExceeded before accepting unbounded
+   bytes; usage rows track per-member consumption. */
+test('F9 upload quota: per-member count quota refuses a second upload with 429 uploadQuotaExceeded', async () => {
+  const server = await startServer({ env: { UPLOAD_MEMBER_MAX_FILES: '1', UPLOAD_MAX_FILES: '10' } });
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const first = await uploadFetch(server, admin.client.cookie(), Buffer.from('one'), { name: 'one.txt' });
+    assert.equal(first.status, 200, `first upload ${first.status}`);
+    const second = await uploadFetch(server, admin.client.cookie(), Buffer.from('two'), { name: 'two.txt' });
+    assert.equal(second.status, 429, `second upload must be refused by the member quota (got ${second.status})`);
+    const body = await second.json();
+    assert.equal(body.code, 'uploadQuotaExceeded');
+    const wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces where slug = ?').get('acme')).id;
+    const usage = withDb(server.dbPath, db => db.prepare('select count(*) as n from upload_usage where workspace_id = ?').get(wsId));
+    assert.equal(usage.n, 1, 'only the accepted upload records usage');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('F9 upload quota: workspace file-count quota refuses with 429 uploadQuotaExceeded', async () => {
+  const server = await startServer({ env: { UPLOAD_MAX_FILES: '1', UPLOAD_MEMBER_MAX_FILES: '10' } });
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const first = await uploadFetch(server, admin.client.cookie(), Buffer.from('one'), { name: 'one.txt' });
+    assert.equal(first.status, 200, `first upload ${first.status}`);
+    const second = await uploadFetch(server, admin.client.cookie(), Buffer.from('two'), { name: 'two.txt' });
+    assert.equal(second.status, 429, `workspace quota must refuse the second upload (got ${second.status})`);
+    assert.equal((await second.json()).code, 'uploadQuotaExceeded');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('F9 upload quota: aggregate byte quota refuses a body that would cross the remaining budget', async () => {
+  const server = await startServer({ env: { UPLOAD_MEMBER_QUOTA_MB: '0.001', UPLOAD_MEMBER_MAX_FILES: '10' } });
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const first = await uploadFetch(server, admin.client.cookie(), Buffer.alloc(600, 1), { name: 'a.bin' });
+    assert.equal(first.status, 200, `first 600B upload fits the ~1048B budget (got ${first.status})`);
+    const second = await uploadFetch(server, admin.client.cookie(), Buffer.alloc(600, 2), { name: 'b.bin' });
+    assert.equal(second.status, 429, `second 600B upload exceeds the remaining budget (got ${second.status})`);
+    assert.equal((await second.json()).code, 'uploadQuotaExceeded');
+    const filesDir = path.join(server.dataDir, 'files');
+    assert.equal(fs.readdirSync(filesDir).length, 1, 'the refused stream leaves no partial binary');
+  } finally {
+    await server.stop();
+  }
+});

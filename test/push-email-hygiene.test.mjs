@@ -452,6 +452,24 @@ function insertOutboxEmail(id, over = {}) {
     createdAt: Date.now(),
     ...over,
   };
+  /* F6 (run-2 audit): delivery revalidates workspace membership — register
+     the synthetic recipient as a real member of its workspace. */
+  withDb(server.dbPath, db => {
+    const u = db.prepare('select id from users where email = ? collate nocase').get(row.recipient);
+    let uidv = u?.id;
+    if (!uidv) {
+      uidv = `u-${id}`;
+      db.prepare('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)').run(
+        uidv,
+        row.recipient,
+        row.recipient,
+        'x',
+        row.createdAt,
+      );
+    }
+    const m = db.prepare('select 1 from memberships where workspace_id = ? and user_id = ?').get(row.wsId, uidv);
+    if (!m) db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(row.wsId, uidv, 'member', `m-${id}`);
+  });
   withDb(server.dbPath, db =>
     db
       .prepare(

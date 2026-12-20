@@ -2162,10 +2162,13 @@ A.shareInvite = () => {
   const p = proj(m.id);
   if (!p) return;
   if (!canManageProject(p)) return toast(t('err.cannotChangeAccess'), { kind: 'err' });
-  const v = ($('#share-in')?.value || '').trim();
-  const perm = $('#share-perm')?.value;
+  /* NV7 (run-2 audit): scope the share-form reads to the modal layer root —
+     a stored task key/document fragment can never shadow the form inputs. */
+  const shareRoot = $('#layer');
+  const v = (shareRoot?.querySelector('#share-in')?.value || '').trim();
+  const perm = shareRoot?.querySelector('#share-perm')?.value;
   if (!v) {
-    $('#share-in')?.focus();
+    shareRoot?.querySelector('#share-in')?.focus();
     return;
   }
   const ex = D().members.find(x => x.email.toLowerCase() === v.toLowerCase() || x.name.toLowerCase() === v.toLowerCase());
@@ -4289,7 +4292,8 @@ async function finishLogin(em, done) {
   // authenticated document navigation and the file URL delivers its bytes.
   // Invalid or missing next falls through to the wantedSlug flow.
   const next = new URLSearchParams(location.search).get('next');
-  if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://')) {
+  // eslint-disable-next-line no-control-regex -- NV1: rejecting C0/DEL control chars is the check (browsers strip them before URL parsing)
+  if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://') && !/[\u0000-\u001f\u007f]/.test(next)) {
     location.assign(next);
     return;
   }

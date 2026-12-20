@@ -44,6 +44,42 @@ test('negative control: an explicitly invalid ADMIN_EMAIL still fails fast at bo
   );
 });
 
+/* F8 (run-2 audit): the shipped .env.example placeholder must never bootstrap
+   an authenticatable owner — it is now empty in the template and the server
+   refuses the known placeholder literals at boot. */
+test('boot gate (F8): the shipped example ADMIN_PASSWORD placeholder refuses to bootstrap', async () => {
+  await assert.rejects(
+    startServer({ env: { ADMIN_EMAIL: 'you@example.com', ADMIN_PASSWORD: 'replace-with-a-long-unique-password' } }),
+    /did not start|ADMIN_PASSWORD/,
+    'the example placeholder password must abort the boot',
+  );
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'projects-f8-'));
+  try {
+    const result = spawnSync(process.execPath, ['server.js'], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        HOST: '127.0.0.1',
+        PORT: '47193',
+        DATA_DIR: dir,
+        ADMIN_EMAIL: 'you@example.com',
+        ADMIN_PASSWORD: 'replace-with-a-long-unique-password',
+      },
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    assert.notEqual(result.status, 0, 'the process exits non-zero before listening');
+    assert.match(result.stderr, /ADMIN_PASSWORD/, 'the message names ADMIN_PASSWORD');
+    assert.match(result.stderr, /placeholder/i, 'the message explains the placeholder refusal');
+  } finally {
+    await fs.promises.rm(dir, { recursive: true, force: true });
+  }
+  /* The template ships an EMPTY password so compose's ${ADMIN_PASSWORD:?} guard
+     refuses an unedited .env copy. */
+  const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
+  assert.match(example, /^ADMIN_PASSWORD=\s*$/m, '.env.example ships ADMIN_PASSWORD= (empty, never a valid literal)');
+});
+
 /* WR-04: invite links are built from APP_URL; with the mail enabled and APP_URL
    empty, appBase() would fall back to the request Host header — a hostile Host
    emails invitation links pointing at the attacker's domain. The boot gate makes

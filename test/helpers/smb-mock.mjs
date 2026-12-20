@@ -368,7 +368,9 @@ function fakeSmb(scenario = {}) {
           return;
         }
         case SMB2_COM.ECHO: {
-          send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) }); // StructureSize 4 (spec-sized for raw framing)
+          /* F14 regression knob: an unsigned reply on a live signed session
+             must be refused by the client before dispatch. */
+          send(frame, { sign: !scenario.unsignedEcho, body: Buffer.from([0x04, 0x00, 0x00, 0x00]) }); // StructureSize 4 (spec-sized for raw framing)
           return;
         }
         case SMB2_COM.TREE_DISCONNECT: {

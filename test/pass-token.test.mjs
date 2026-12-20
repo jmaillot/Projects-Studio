@@ -205,31 +205,25 @@ for (const r of PASS_ROUTES) {
   });
 }
 
-/* Phase 173 (PIN-01) — 173-02 T2: the FIFTH case. restore-probe is a
-   DELIBERATE plain-compare outlier (server.js gate is
-   `req.headers['x-restore-token'] !== process.env.RESTORE_TEST_TOKEN`,
-   NOT passTokenOk). This case makes the 4+1 coverage statement
-   machine-checked in BOTH directions: the plain `!==` must be PRESENT
-   and `passTokenOk(` must be ABSENT — if someone "uniformises" the
-   outlier into a helper call, or drops the guard entirely, this goes
-   red. Coverage arithmetic (SC-2), stated so "every pinned route" and
-   "four unpinned routes" cannot read as a contradiction:
-   4 passTokenOk single-route gates (reminder/email/backup-scheduler/
-   backup-rotation) + webhook pair (2 WEBHOOK_TEST_TOKEN gates,
-   shape-pinned in HARD-01 above) + 1 deliberate plain-compare outlier
-   (restore-probe) = all 6 passTokenOk call sites + the 1 non-helper
-   gate. */
-test('restore-probe (fifth case, 4+1): the deliberate plain !== outlier stays plain — passTokenOk absent', () => {
+/* Phase 173 (PIN-01) — 173-02 T2, updated by NV5 (run-2 audit): restore-probe
+   is no longer a plain-compare outlier — its token gate now rides the shared
+   timing-safe passTokenOk helper like the other 4 single-route gates (the
+   plain !== leaked matching-prefix timing). Coverage arithmetic: 5
+   passTokenOk single-route gates (reminder/email/backup-scheduler/
+   backup-rotation/restore-probe) + webhook pair (2 WEBHOOK_TEST_TOKEN gates,
+   shape-pinned in HARD-01 above) = all 6 single-route passTokenOk call sites
+   + the webhook pair. */
+test('restore-probe (NV5): token gate calls passTokenOk behind the unset-env precheck', () => {
   const win = routeWindow(SERVER, '/api/internal/restore-probe');
   assert.match(
     win,
-    /!\s*process\.env\.RESTORE_TEST_TOKEN\s*\|\|\s*req\.headers\['x-restore-token'\]\s*!==\s*process\.env\.RESTORE_TEST_TOKEN/,
-    "restore-probe: PLAIN COMPARE MISSING — the deliberate precheck+!== shape (!process.env.RESTORE_TEST_TOKEN || req.headers['x-restore-token'] !== process.env.RESTORE_TEST_TOKEN) must be present in the route window; a dropped guard is an auth bypass",
+    /!\s*process\.env\.RESTORE_TEST_TOKEN\s*\|\|\s*!passTokenOk\(\s*req\.headers\['x-restore-token'\]\s*,\s*process\.env\.RESTORE_TEST_TOKEN\s*\)/,
+    "restore-probe: PRECHECK or helper call missing — the gate must be (!process.env.RESTORE_TEST_TOKEN || !passTokenOk(req.headers['x-restore-token'], process.env.RESTORE_TEST_TOKEN))",
   );
   assert.doesNotMatch(
     win,
-    /passTokenOk\(/,
-    'restore-probe: OUTLIER UNIFORMISED — restore-probe must NOT call passTokenOk; it is the documented plain-compare outlier. If it now calls the helper, update this case AND the 4+1 arithmetic comment',
+    /req\.headers\['x-restore-token'\]\s*!==/,
+    'restore-probe: PLAIN COMPARE REINTRODUCED — the timing-safe passTokenOk helper is the only accepted token compare',
   );
 });
 

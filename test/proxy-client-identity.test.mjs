@@ -537,3 +537,79 @@ test('WR-03: malformed enable does not burn the account budget and success clear
     await server.stop();
   }
 });
+
+/* NV2 (run-2 audit docker-compose traefik shared-network spoof): forwarded
+   headers are gated on the socket peer via TRUST_PROXY_IPS. Unset/empty =
+   loopback only; a non-loopback peer (e.g. co-attached Docker workload) is
+   ignored unless explicitly allowlisted. */
+test('NV2: default loopback peer is trusted under TRUST_PROXY=true (rotating single XFF is honoured)', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true' } });
+  try {
+    const attempts = [];
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      const res = await fetch(`${server.base}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.9.0.${attempt}` },
+        body: JSON.stringify({ name: 'X', email: 'not-an-email', password: 'short' }),
+      });
+      attempts.push({ status: res.status });
+    }
+    assert.ok(
+      attempts.every(a => a.status === 400),
+      'loopback is on the default trusted-peer allowlist — each distinct forwarded IP gets its own budget (no 429 in 6 attempts)',
+    );
+  } finally {
+    await server.stop();
+  }
+});
+
+test('NV2: a peer outside TRUST_PROXY_IPS has X-Forwarded-* ignored (rotating XFF cannot mint fresh budgets)', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true', TRUST_PROXY_IPS: '10.0.0.0/8' } });
+  try {
+    const attempts = [];
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      const res = await fetch(`${server.base}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.9.0.${attempt}` },
+        body: JSON.stringify({ name: 'X', email: 'not-an-email', password: 'short' }),
+      });
+      attempts.push({ status: res.status });
+    }
+    for (let i = 0; i < 5; i++) assert.equal(attempts[i].status, 400, `attempt ${i + 1} is a validation rejection`);
+    assert.equal(attempts[5].status, 429, 'the untrusted loopback peer falls back to the socket address — shared budget throttles the 6th attempt');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('NV2: an explicit TRUST_PROXY_IPS entry including loopback re-enables forwarded trust', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true', TRUST_PROXY_IPS: '127.0.0.0/8, ::1/128' } });
+  try {
+    const attempts = await signupBurst(server.base, attempt => `10.9.0.${attempt}`);
+    assert.ok(
+      attempts.every(a => a.status === 400),
+      'allowlisted peer: distinct forwarded addresses are honoured (no 429)',
+    );
+  } finally {
+    await server.stop();
+  }
+});
+
+for (const token of ['not-an-ip', '10.0.0.0/33', '10.0.0.0/', '10.0.0.0/8,', ',10.0.0.0/8', '2001:db8::/129', '10.0.0.0/-1']) {
+  test(`NV2: invalid TRUST_PROXY_IPS token ${JSON.stringify(token)} boot-refuses with exit 1 naming the variable`, async () => {
+    const { code, output } = await bootAttempt({ TRUST_PROXY: 'true', TRUST_PROXY_IPS: token });
+    assert.equal(code, 1, `must exit 1, got ${code}`);
+    assert.match(output, /TRUST_PROXY_IPS/, 'the error names the variable');
+  });
+}
+
+test('NV2: valid TRUST_PROXY_IPS entries (IPs, CIDRs, IPv6) boot healthy', async () => {
+  for (const token of ['127.0.0.0/8', '10.0.0.0/8', '10.0.0.5', '2001:db8::/32, 127.0.0.1']) {
+    const server = await startServer({ env: { TRUST_PROXY: 'true', TRUST_PROXY_IPS: token } });
+    try {
+      assert.ok(server.port > 0, `TRUST_PROXY_IPS=${JSON.stringify(token)} boots and serves`);
+    } finally {
+      await server.stop();
+    }
+  }
+});

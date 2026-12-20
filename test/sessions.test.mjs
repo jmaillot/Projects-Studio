@@ -175,3 +175,18 @@ test('D-28: a revoked browser gets the 401 teardown with the sign-in-required co
   const me = await a.client.get('/api/auth/me');
   assert.equal(me.status, 200, 'the revoking caller stays alive');
 });
+
+test('F16: logout rejects a hostile Origin before touching cookies/sessions (session survives)', async () => {
+  const a = await login(server.base, ADMIN.email, ADMIN.password);
+  assert.equal(a.status, 200);
+  const res = await fetch(server.base + '/api/auth/logout', {
+    method: 'POST',
+    headers: { cookie: a.client.cookie(), origin: 'http://evil.example', connection: 'close' },
+  });
+  assert.equal(res.status, 403, 'cross-origin logout is rejected');
+  const body = await res.json();
+  assert.equal(body.code, 'crossOriginRejected');
+  const me = await a.client.get('/api/auth/me');
+  assert.equal(me.status, 200, 'the session was not revoked by the rejected logout');
+  assert.equal((await a.client.post('/api/auth/logout')).status, 204, 'the same-origin logout still works');
+});

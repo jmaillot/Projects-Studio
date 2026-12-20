@@ -142,7 +142,10 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
     const handle = frame => {
       const hdr = decodeSmb2Header(frame);
       const body = frame.subarray(64);
-      if ((hdr.flags & 0x8) !== 0 && hdr.command === SMB2_COM.SESSION_SETUP) {
+      /* F14: the client sends the type-3 UNSIGNED (signing starts at
+         TREE_CONNECT) — derive the session key from the NTLM message type,
+         never from the frame's Signed flag, like a real server does. */
+      if (hdr.command === SMB2_COM.SESSION_SETUP) {
         const off = body.readUInt16LE(12);
         const len = body.readUInt16LE(14);
         const sec = frame.subarray(off, off + len);

@@ -91,6 +91,13 @@ test('compose defaults TRUST_PROXY to false (explicit opt-in, NV2)', () => {
   );
 });
 
+test('compose forwards TRUST_PROXY_IPS with an empty (loopback-only) default (NV2)', () => {
+  const lines = readFileSync(COMPOSE, 'utf8').split('\n');
+  const line = lines.find(l => l.trim().startsWith('TRUST_PROXY_IPS:'));
+  assert.ok(line, 'TRUST_PROXY_IPS line exists in docker-compose.yml');
+  assert.ok(line.includes('${TRUST_PROXY_IPS:-}'), 'compose forwards TRUST_PROXY_IPS with an empty default (loopback only)');
+});
+
 test('docker compose config renders TRUST_PROXY as "false" with the variable unset (NV2)', async t => {
   const env = { ...BASE_ENV };
   delete env.TRUST_PROXY;

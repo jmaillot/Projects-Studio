@@ -79,6 +79,8 @@ services:
       # behind Traefik; TRUST_PROXY_HOPS defaults to 1 through .env / the code
       # (the number of proxies that append X-Forwarded-For).
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # NV2: forwarded-header peer allowlist (default empty = loopback only).
+      TRUST_PROXY_IPS: ${TRUST_PROXY_IPS:-}
       MAX_BODY_BYTES: ${MAX_BODY_BYTES:-8388608}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
       DATA_DIR: /data

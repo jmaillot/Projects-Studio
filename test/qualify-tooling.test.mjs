@@ -152,6 +152,18 @@ test('seal writes one record with every required key into --out (temp dir)', asy
     assert.ok(rel in record.files, `files map must cover ${rel}`);
   }
   assert.match(record.files['server.js'], /^[0-9a-f]{64}$/, 'present inputs are pinned by sha256');
+  /* NV3: the pin set must name the ARCHIVED preload (the file the v3.24
+     archive move actually left on disk), never the legacy pre-archive path
+     that pinFiles records as {missing:true} while the executed preload goes
+     unpinned. */
+  const archivedPreload = '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs';
+  assert.ok(PINNED_INPUTS.includes(archivedPreload), 'PINNED_INPUTS points at the archived preload path');
+  assert.ok(
+    !PINNED_INPUTS.includes('.planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs'),
+    'the legacy pre-archive path is gone from PINNED_INPUTS',
+  );
+  assert.match(record.files[archivedPreload], /^[0-9a-f]{64}$/, 'the executed archived preload is pinned by sha256');
+  assert.ok(!record.missingInputs.includes(archivedPreload), 'the archived preload is not recorded missing');
   /* Executed inputs that exist on the tree are pinned by digest; inputs not
      yet authored are honestly {missing:true} (never silently skipped).
      lane-runner.mjs (167-07) now exists, so it must pin as a digest. */

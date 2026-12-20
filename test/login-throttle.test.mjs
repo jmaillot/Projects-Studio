@@ -83,6 +83,36 @@ test('varied-email flood from one IP exhausts the shared IP budget (MED-05a)', a
   }
 });
 
+test('F15: malformed login bodies consume the shared IP budget BEFORE the body parse — the 51st answers 429 after draining the body', async () => {
+  const srv = await boot('malformed');
+  try {
+    const ip = '9.9.9.11';
+    const malformed = async () => {
+      const res = await fetch(srv.base + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, connection: 'close' },
+        body: '{not-json',
+      });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        /* empty body */
+      }
+      return { status: res.status, data };
+    };
+    for (let i = 1; i <= 50; i++) {
+      const r = await malformed();
+      assert.equal(r.status, 400, `malformed attempt ${i} under the budget is a normal 400: ${JSON.stringify(r.data)}`);
+      assert.equal(r.data.code, 'invalidJson');
+    }
+    const last = await malformed();
+    assert.ok(throttled(last), `51st malformed attempt is 429 tooManyAttempts (got ${last.status}: ${JSON.stringify(last.data)})`);
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('known and unknown emails drain the SAME IP budget (MED-05a cross-email)', async () => {
   const srv = await boot('mixed');
   try {

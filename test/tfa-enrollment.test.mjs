@@ -115,7 +115,7 @@ test('TFA-03/TFA-04: enable with a live code flips 2FA on and issues 10 hashed r
   enabledSecrets.set('enableme@test.local', secret);
   assert.equal(enablemeCodes.length, 10, 'D-50: exactly 10 codes');
   for (const code of res.data.recoveryCodes) {
-    assert.match(code, /^[0-9a-f]{4}-[0-9a-f]{4}$/, 'D-51: lowercase hex xxxx-xxxx');
+    assert.match(code, /^[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/, 'D-51/F12: 128-bit lowercase hex grouped in fours');
   }
   assert.equal(new Set(res.data.recoveryCodes).size, 10, 'codes are distinct');
 

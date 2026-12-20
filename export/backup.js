@@ -446,11 +446,36 @@ async function withSnapshotReads(stagingDir, fn) {
   }
 }
 
-/* Paginated keyset dump of ONE table to staged NDJSON — bounded memory. */
-async function dumpTable(name, read, stagingDir) {
+/* Ownership column per scoped DATA table (F1, run-2 audit
+   export/backup.js:runExport.scoped-data-tables-unfiltered). A workspace-
+   or project-scope archive must carry ONLY rows owned by the requested
+   scope: the workspace row itself plus the rows whose workspace_id is that
+   workspace. Project scope resolves its owning workspace first and then
+   applies the same predicate (projects live inside the workspace doc, so
+   every scoped data row belongs to that workspace). Any data table missing
+   from this map is refused fail-closed rather than dumped unscoped. */
+const SCOPE_COLUMN = Object.freeze({
+  workspaces: 'id',
+  memberships: 'workspace_id',
+  team_members: 'workspace_id',
+  invites: 'workspace_id',
+});
+
+/* Paginated keyset dump of ONE table to staged NDJSON — bounded memory.
+   `scope` is null for the instance branch (DR verbatim: full table) and
+   { workspaceId } for workspace/project scopes (ownership predicate). */
+async function dumpTable(name, read, stagingDir, scope = null) {
   const cols = KEYSET[name];
   if (!cols) throw new Error(`backup: table ${name} missing from frozen keyset map (refusing ungated SQL)`);
   const order = cols.join(', ');
+  let scopeCol = null;
+  let scopeParams = [];
+  if (scope) {
+    scopeCol = SCOPE_COLUMN[name];
+    if (!scopeCol) throw new Error(`backup: table ${name} has no scope ownership mapping (refusing unscoped dump)`);
+    if (typeof scope.workspaceId !== 'string' || !scope.workspaceId) throw new Error('backup: scoped dump requires a resolved workspace id');
+    scopeParams = [scope.workspaceId];
+  }
   const out = path.join(stagingDir, `${name}.ndjson`);
   const write = fs.createWriteStream(out, { highWaterMark: 64 * 1024 });
   const hash = crypto.createHash('sha256');
@@ -461,13 +486,18 @@ async function dumpTable(name, read, stagingDir) {
   // and a later async write error becomes an unhandled 'error' event.
   try {
     for (;;) {
-      const page =
-        cursor === null
-          ? await read(`select * from ${name} order by ${order} limit ?`, [PAGE_SIZE])
-          : await read(`select * from ${name} where (${cols.join(',')}) > (${cols.map(() => '?').join(',')}) order by ${order} limit ?`, [
-              ...cursor,
-              PAGE_SIZE,
-            ]);
+      let page;
+      if (cursor === null) {
+        const where = scopeCol ? `where ${scopeCol} = ?` : '';
+        page = await read(`select * from ${name} ${where} order by ${order} limit ?`.replace(/ +/g, ' '), [...scopeParams, PAGE_SIZE]);
+      } else {
+        const where = scopeCol ? `${scopeCol} = ? and ` : '';
+        page = await read(`select * from ${name} where ${where}(${cols.join(',')}) > (${cols.map(() => '?').join(',')}) order by ${order} limit ?`, [
+          ...scopeParams,
+          ...cursor,
+          PAGE_SIZE,
+        ]);
+      }
       for (const row of page) {
         const line = Buffer.from(JSON.stringify(row) + '\n');
         hash.update(line);
@@ -847,20 +877,53 @@ export async function runExport(scope, meta = {}) {
        try would leak the claimRun and reject instead of returning. */
     const scopeTables = tablesForScope(scope.kind);
     await withSnapshotReads(stagingDir, async ({ read }) => {
-      for (const { name, classification } of scopeTables) {
-        const dump = await dumpTable(name, read, stagingDir);
-        tables.push({ name, classification, ...dump });
-      }
-      if (scope.kind === 'project' || scope.kind === 'workspace') {
-        for (const ws of await read('select * from workspaces', [])) {
+      /* F1: resolve the owning workspace BEFORE the table dumps. Workspace
+         scope is the requested id; project scope resolves the workspace
+         whose document owns the project (projects[] first — the route's
+         existence source — then the file/task references for legacy docs). */
+      let scopeWorkspaceId = null;
+      const wsRows = scope.kind === 'instance' ? [] : await read('select * from workspaces', []);
+      const parsedDocs = new Map();
+      if (scope.kind === 'workspace') {
+        scopeWorkspaceId = scope.id ?? null;
+      } else if (scope.kind === 'project') {
+        for (const ws of wsRows) {
           let doc;
           try {
             doc = JSON.parse(ws.doc)?.data ?? {};
           } catch {
             continue;
           }
-          if (scope.kind === 'workspace' && ws.id !== scope.id) continue;
-          if (scope.kind === 'project' && !(doc.files ?? []).some(f => f?.project === scope.id)) continue;
+          parsedDocs.set(ws.id, doc);
+          const ownsProject =
+            (Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === scope.id) ||
+            (Array.isArray(doc.files) ? doc.files : []).some(f => f?.project === scope.id) ||
+            (Array.isArray(doc.tasks) ? doc.tasks : []).some(t => t?.project === scope.id);
+          if (ownsProject) {
+            scopeWorkspaceId = ws.id;
+            break;
+          }
+        }
+      }
+      const tableScope = scope.kind === 'instance' ? null : { workspaceId: scopeWorkspaceId };
+      if (scope.kind !== 'instance' && !scopeWorkspaceId) {
+        throw new Error(`backup: ${scope.kind} scope ${scope.id} does not resolve to a workspace`);
+      }
+      for (const { name, classification } of scopeTables) {
+        const dump = await dumpTable(name, read, stagingDir, tableScope);
+        tables.push({ name, classification, ...dump });
+      }
+      if (scope.kind === 'project' || scope.kind === 'workspace') {
+        for (const ws of wsRows) {
+          let doc = parsedDocs.get(ws.id);
+          if (!doc) {
+            try {
+              doc = JSON.parse(ws.doc)?.data ?? {};
+            } catch {
+              continue;
+            }
+          }
+          if (ws.id !== scopeWorkspaceId) continue;
           for (const record of doc.files ?? []) {
             if (scope.kind === 'project' && record?.project !== scope.id) continue;
             if (!record?.id) continue;

@@ -836,6 +836,7 @@ test('104-02 probe route: ftp probe through a LIVE fake ftp seam → 200 { ok, k
   });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-probe-ok@test.local');
+    grantWorkspaceMembership(server, 'rop-probe-ok@test.local'); // F13: planted ws-1 row stays visible to a real member
     await makeBackupOpAndRun(server, 'bop-probe-ok@test.local', restoreOp);
     plantRows(server, [{ id: 'probe-ftp-ok', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 }]);
     const res = await restoreOp.post('/api/backup/restore/probe', { runId: 'probe-ftp-ok', source: 'ftp' });
@@ -892,6 +893,7 @@ test('104-02 probe route: keyed refusals — not-mirrored, invalid enum (incl. l
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-probe-ref@test.local');
+    grantWorkspaceMembership(server, 'rop-probe-ref@test.local'); // F13: planted ws-1 row stays visible to a real member
     await makeBackupOpAndRun(server, 'bop-probe-ref@test.local', restoreOp);
     plantRows(server, [{ id: 'probe-ref-nm', uploaded: 1, ftp_uploaded: 0, smb_uploaded: 1 }]);
     const nm = await restoreOp.post('/api/backup/restore/probe', { runId: 'probe-ref-nm', source: 'ftp' });
@@ -938,6 +940,7 @@ test('104-02 probe route: dedicated restoreprobe throttle (10/15min) SEPARATE fr
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-probe-thr@test.local');
+    grantWorkspaceMembership(server, 'rop-probe-thr@test.local'); // F13: planted ws-1 row stays visible to a real member
     await makeBackupOpAndRun(server, 'bop-probe-thr@test.local', restoreOp);
     plantRows(server, [{ id: 'probe-thr', uploaded: 1, ftp_uploaded: 0 }]);
     /* refused probes consume the restoreprobe budget too (D-89-22) —
@@ -969,6 +972,7 @@ test('104-02 probe route: ftp probe of a flag-1 row against a DEAD ftp endpoint 
   });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-probe-dead@test.local');
+    grantWorkspaceMembership(server, 'rop-probe-dead@test.local'); // F13: planted ws-1 row stays visible to a real member
     await makeBackupOpAndRun(server, 'bop-probe-dead@test.local', restoreOp);
     plantRows(server, [{ id: 'probe-dead-ftp', uploaded: 0, ftp_uploaded: 1 }]);
     const res = await restoreOp.post('/api/backup/restore/probe', { runId: 'probe-dead-ftp', source: 'ftp' });
@@ -1031,6 +1035,7 @@ test('104-02 probe route: s3 probe through a LIVE sink → 200 { ok, key success
   const server = await startServer({ dataDir, env: S3_ENV(`http://127.0.0.1:${sink.port}`) });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-probe-s3-ok@test.local');
+    grantWorkspaceMembership(server, 'rop-probe-s3-ok@test.local'); // F13: planted ws-1 row stays visible to a real member
     plantRows(server, [{ id: 'probe-s3-ok', uploaded: 1, ftp_uploaded: 0, smb_uploaded: 0 }]);
     const res = await restoreOp.post('/api/backup/restore/probe', { runId: 'probe-s3-ok', source: 's3' });
     assert.equal(res.status, 200, `s3 probe: ${JSON.stringify(res.data)}`);
@@ -1086,6 +1091,7 @@ test('104-02 probe route: s3 + smb probes of dead destinations → 200 { ok:fals
   });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-probe-dead2@test.local');
+    grantWorkspaceMembership(server, 'rop-probe-dead2@test.local'); // F13: planted ws-1 row stays visible to a real member
     plantRows(server, [{ id: 'probe-dead-all', uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 }]);
     const s3 = await restoreOp.post('/api/backup/restore/probe', { runId: 'probe-dead-all', source: 's3' });
     assert.equal(s3.status, 200, `s3 dead: ${JSON.stringify(s3.data)}`);
@@ -1123,6 +1129,51 @@ test('104-02 probe route: s3 + smb probes of dead destinations → 200 { ok:fals
    probe-seam call sites in server.js remain inside the config-save twins +
    the four probe routes. Every seam call's nearest preceding route pathname
    must be one of those; the restore/backups list GET slice contains zero. */
+test('F13 probe route: foreign/unparseable scope answers the same keyed 404 as a missing row (no existence oracle)', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-probe-f13-'));
+  const server = await startServer({ dataDir });
+  try {
+    const restoreOp = await makeRestoreOp(server, 'rop-f13-foreign@test.local');
+    plantRows(server, [
+      { id: 'f13-foreign', uploaded: 1, ftp_uploaded: 1, scope: { kind: 'workspace', id: 'ws-foreign' } },
+      { id: 'f13-unparseable', uploaded: 1, ftp_uploaded: 1, scope: 'not-json' },
+    ]);
+    for (const runId of ['f13-foreign', 'f13-unparseable']) {
+      const res = await restoreOp.post('/api/backup/restore/probe', { runId, source: 'ftp' });
+      assert.equal(res.status, 404, `${runId}: ${JSON.stringify(res.data)}`);
+      assert.equal(res.data.code, 'restoreArchiveMissing');
+    }
+  } finally {
+    await server.stop();
+  }
+  const audits = PROBE_AUDITS(dataDir)();
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_refused:restoreArchiveMissing'),
+    'foreign-scope probe refusal audits restore_probe_refused:restoreArchiveMissing',
+  );
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('F13 probe route: instance-scope row refuses a non-instance-admin restore operator with 403 backupDownloadAdminOnly before any probe dispatch', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-probe-f13-inst-'));
+  const server = await startServer({ dataDir });
+  try {
+    const restoreOp = await makeRestoreOp(server, 'rop-f13-inst@test.local');
+    plantRows(server, [{ id: 'f13-instance', uploaded: 1, ftp_uploaded: 1, scope: { kind: 'instance' } }]);
+    const res = await restoreOp.post('/api/backup/restore/probe', { runId: 'f13-instance', source: 'ftp' });
+    assert.equal(res.status, 403, `instance probe: ${JSON.stringify(res.data)}`);
+    assert.equal(res.data.code, 'backupDownloadAdminOnly');
+  } finally {
+    await server.stop();
+  }
+  const audits = PROBE_AUDITS(dataDir)();
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_refused:backupDownloadAdminOnly'),
+    'instance-scope probe refusal audits restore_probe_refused:backupDownloadAdminOnly',
+  );
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
 test('104-02 pin: every probeS3/probeFtp/probeSmb call site sits in a config-save or probe-route handler — the list GETs never probe (D-89-14)', () => {
   const s = fs.readFileSync(path.join(process.cwd(), 'server.js'), 'utf8');
   const seamRe = /await (probeS3|probeFtp|probeSmb)\(/g;

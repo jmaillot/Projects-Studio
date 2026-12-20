@@ -12,7 +12,7 @@
      Lane mode:
        node scripts/qualify/proof-gate.mjs --lane <wal-02|flk-04|flk-06|d89-01>
                                            --file <jsonl>
-                                           [--candidate <sha>] [--cohort <label>]
+                                           --candidate <sha> [--cohort <label>]
                                            [--require-20-first-attempt]
                                            [--require-selector-verified]
                                            [--require-tap-single-case]
@@ -454,7 +454,7 @@ export function gateLane(rows, { lane, candidateSha = null, cohort = null, defau
 function usageText() {
   return [
     'usage: node scripts/qualify/proof-gate.mjs --lane <wal-02|flk-04|flk-06|d89-01> --file <jsonl>',
-    '                                           [--candidate <sha>] [--cohort <label>]',
+    '                                           --candidate <sha> [--cohort <label>]',
     '                                           [--require-20-first-attempt]',
     '                                           [--require-selector-verified] [--require-tap-single-case]',
     '                                           [--require-load-liveness] [--require-ledger-separation]',
@@ -517,6 +517,10 @@ function laneMain(args) {
   const missing = [];
   if (!values.lane) missing.push('--lane <wal-02|flk-04|flk-06|d89-01>');
   if (!values.file) missing.push('--file <jsonl>');
+  /* NV3: lane mode MUST hold the candidate identity — omitted, gateLane
+   * skipped the binding check entirely and printed PROOF_GATE_OK over rows
+   * keyed to any candidate. Required, exactly like aggregate mode. */
+  if (!values.candidate) missing.push('--candidate <sha>');
   if (missing.length > 0) {
     console.error(`proof-gate: missing required flag(s): ${missing.join(', ')}`);
     console.error(usageText());
@@ -531,7 +535,7 @@ function laneMain(args) {
    * mismatch check is guarded by isCandidateSha and would silently skip
    * the keyed-candidate bar. Refusal beats a green verdict with the bar
    * unevaluated. */
-  if (values.candidate !== undefined && !isCandidateSha(values.candidate)) {
+  if (!isCandidateSha(values.candidate)) {
     console.error(`proof-gate: --candidate must be a 40-hex git SHA or a 64-hex SHA, got "${values.candidate}"`);
     return 2;
   }
@@ -551,7 +555,7 @@ function laneMain(args) {
   };
   const result = gateLane(rows, {
     lane: values.lane,
-    candidateSha: values.candidate ?? null,
+    candidateSha: values.candidate,
     cohort: values.cohort ?? null,
     evidenceRoot: path.dirname(filePath),
     bars,

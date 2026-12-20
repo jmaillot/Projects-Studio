@@ -63,7 +63,7 @@ export function collectReferencedFileIds(docJsonStrings) {
    a missing or non-Set referencedIds fails CLOSED — zero removals, one
    warn; ENOENT on the dir itself stays silent, any other readdir failure
    warns basename + errno — retention must never stop invisibly). */
-export function sweepOrphanFiles({ filesDir, referencedIds, nowMs = Date.now(), graceMs = ORPHAN_GRACE_MS, warn = () => {} } = {}) {
+export function sweepOrphanFiles({ filesDir, referencedIds, nowMs = Date.now(), graceMs = ORPHAN_GRACE_MS, warn = () => {}, onRemove = null } = {}) {
   /* Fail closed on a missing/non-Set referencedIds: an empty-set default
      would reap every past-grace file. Zero removals, one warn, no throw. */
   if (!referencedIds || typeof referencedIds.has !== 'function') {
@@ -99,6 +99,13 @@ export function sweepOrphanFiles({ filesDir, referencedIds, nowMs = Date.now(), 
     try {
       fs.unlinkSync(file);
       removed += 1;
+      if (typeof onRemove === 'function') {
+        try {
+          onRemove(name);
+        } catch {
+          /* best-effort bookkeeping hook — never breaks the sweep */
+        }
+      }
     } catch (err) {
       if (err?.code === 'ENOENT') continue; // silent success — idempotent removal
       warn(name, err?.code || 'unknown');
@@ -150,4 +157,38 @@ export function purgeWorkspaceFiles({ filesDir, tag, warn = () => {} } = {}) {
     }
   }
   return { removed, failed };
+}
+
+/* F9 (run-2 audit server.js:handleUpload.files-unbounded-retention): measure
+   the aggregate stored bytes/count of one workspace's tagged uploads in the
+   flat files dir. Returns null on an unexpected readdir failure so the
+   caller fails CLOSED (quota unknown → refuse the upload); a missing dir is
+   zero usage. Same safe-id / exact-tag / regular-file gates as the purge. */
+export function measureTaggedUploads({ filesDir, tag, warn = () => {} } = {}) {
+  let names;
+  try {
+    names = fs.readdirSync(filesDir);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return { count: 0, bytes: 0 };
+    warn(path.basename(String(filesDir)), err?.code || 'unknown');
+    return null;
+  }
+  let count = 0;
+  let bytes = 0;
+  for (const name of names) {
+    if (typeof name !== 'string' || !SAFE_ID_RE.test(name)) continue;
+    const m = TAGGED_UPLOAD_RE.exec(name);
+    if (!m || m[1] !== tag) continue;
+    const file = path.join(filesDir, name);
+    if (path.dirname(file) !== filesDir) continue;
+    try {
+      const st = fs.lstatSync(file);
+      if (!st.isFile()) continue;
+      count += 1;
+      bytes += st.size;
+    } catch (err) {
+      warn(name, err?.code || 'unknown');
+    }
+  }
+  return { count, bytes };
 }

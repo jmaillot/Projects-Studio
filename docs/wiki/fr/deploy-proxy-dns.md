@@ -74,9 +74,12 @@ convient, à trois conditions :
   jamais le nombre de proxies qui ajoutent réellement** : un sur-comptage permet à un
   client d’allonger son propre `X-Forwarded-For` pour que la sélection tombe sur une
   entrée fournie par le client, tandis qu’un sous-comptage reste sûr (il retombe sur
-  l’adresse du proxy le plus proche, un budget partagé). Le proxy doit écraser
-  `X-Forwarded-Host` et `X-Forwarded-Proto` (non les ajouter) — l’application lit leur
-  première valeur ;
+  l’adresse du proxy le plus proche, un budget partagé). Les en-têtes transférés sont
+  aussi filtrés par pair de socket via `TRUST_PROXY_IPS` (IP/CIDR séparés par des
+  virgules ; vide = boucle locale uniquement) — sur le réseau Docker partagé `traefik`,
+  listez l’IP/le sous-réseau du conteneur Traefik, sinon des conteneurs co-attachés
+  pourraient usurper `X-Forwarded-*`. Le proxy doit écraser `X-Forwarded-Host` et
+  `X-Forwarded-Proto` (non les ajouter) — l’application lit leur première valeur ;
 - il ne tamponne pas `GET /mcp` quand le client demande `text/event-stream` — ce flux
   reste ouvert pour pousser les notifications MCP, et un proxy qui tamponne le bloque.
 
@@ -278,6 +281,18 @@ sans cet opt-in, la limite de connexions porte sur l’adresse du proxy (budget 
 le flag `Secure` du cookie n’est plus détecté depuis les en-têtes de requête. Le fichier
 docker-compose fourni active désormais `TRUST_PROXY=false` par défaut ; `TRUST_PROXY=true`
 est donc un opt-in explicite dans `.env`, requis par le déploiement Traefik.
+
+`TRUST_PROXY_IPS` est la liste blanche des pairs de socket pour la confiance aux
+en-têtes transférés : littéraux IP ou CIDR (IPv4/IPv6) séparés par des virgules ;
+non définie ou vide = boucle locale uniquement (`127.0.0.0/8`, `::1/128`), et toute
+entrée invalide refuse le démarrage. Même avec `TRUST_PROXY=true`, une requête dont
+le pair n’est pas dans cette liste voit tous ses en-têtes `X-Forwarded-*` ignorés.
+Derrière le réseau Docker fourni `traefik`, le pair est l’adresse du conteneur
+Traefik (pas la boucle locale) : indiquez l’IP ou le CIDR du réseau Traefik dans
+`TRUST_PROXY_IPS` (p. ex. `172.18.0.2` ou `172.18.0.0/16`) ; cela empêche tout autre
+conteneur co-attaché sur ce réseau externe partagé d’usurper l’identité transférée.
+Préférez un réseau privé partagé uniquement entre l’application et Traefik quand
+c’est possible.
 
 `TRUST_PROXY_HOPS` (défaut `1`) nomme le nombre de proxies de confiance qui ajoutent
 `X-Forwarded-For` devant le conteneur. Il accepte un entier de 1 à 10 ; toute autre

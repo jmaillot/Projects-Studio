@@ -1086,6 +1086,12 @@ function createSession(socket, config, opts) {
     sessionId: 0n,
     treeId: 0,
     signingKey: null,
+    /* F14 (run-2 audit export/smb.js:handleFrame.unsigned-reply-accepted):
+       true once an authenticated non-guest session has completed NTLMv2
+       SESSION_SETUP (set at the end of sessionAuthRound; false during the
+       unsigned pre-auth NEGOTIATE / SESSION_SETUP challenge rounds). On a
+       live signed session every server reply MUST carry the Signed flag. */
+    signingActive: false,
     sessionExpiredCount: 0, // lifetime cap 2 (retry envelope, Task 3)
     closed: false,
     fatal: null,
@@ -1128,24 +1134,37 @@ function handleFrame(s, frame) {
     protocolViolation(s, 'not an SMB2 frame');
     return;
   }
-  if ((hdr.flags & SMB2_HDR_FLAGS_SIGNED) !== 0 && !s.guestSession) {
-    if (!s.signingKey || !verifyFrameSignature(s.signingKey, frame)) {
-      /* UAT 2026-11-27 guest fallback (see the block comment above) —
-         before the hard protocol violation, try the empty-password
-         twin key once (Bad User mapped guest sessions sign with the
-         guest account's own key). */
-      if (s.sessionAuth && !s.sessionAuth.guestTried && s.sessionAuth.emptyPasswordBaseKey) {
-        s.sessionAuth.guestTried = true;
-        const altKey = s.sessionAuth.emptyPasswordBaseKey;
-        if (verifyFrameSignature(altKey, frame)) {
-          s.signingKey = altKey;
-          s.guestSession = true;
-          handleFrame(s, frame); // re-dispatch with the corrected key
-          return;
-        }
-      }
-      protocolViolation(s, 'reply signature verification failed (verify-before-dispatch)');
+  const signed = (hdr.flags & SMB2_HDR_FLAGS_SIGNED) !== 0;
+  if (!s.guestSession) {
+    /* F14 (run-2 audit): after signing negotiation installs a key for an
+       authenticated non-guest session, the attacker-controlled Signed flag
+       must NOT decide whether verification happens — an unsigned reply on a
+       live signed session is a protocol violation before dispatch. Pre-auth
+       NEGOTIATE / SESSION_SETUP challenge replies (signingActive false) and
+       confirmed guest sessions may stay unsigned. */
+    if (s.signingActive && !signed) {
+      protocolViolation(s, 'unsigned reply rejected on a signed session (verify-before-dispatch)');
       return;
+    }
+    if (signed) {
+      if (!s.signingKey || !verifyFrameSignature(s.signingKey, frame)) {
+        /* UAT 2026-11-27 guest fallback (see the block comment above) —
+           before the hard protocol violation, try the empty-password
+           twin key once (Bad User mapped guest sessions sign with the
+           guest account's own key). */
+        if (s.sessionAuth && !s.sessionAuth.guestTried && s.sessionAuth.emptyPasswordBaseKey) {
+          s.sessionAuth.guestTried = true;
+          const altKey = s.sessionAuth.emptyPasswordBaseKey;
+          if (verifyFrameSignature(altKey, frame)) {
+            s.signingKey = altKey;
+            s.guestSession = true;
+            handleFrame(s, frame); // re-dispatch with the corrected key
+            return;
+          }
+        }
+        protocolViolation(s, 'reply signature verification failed (verify-before-dispatch)');
+        return;
+      }
     }
   }
   /* STATUS_PENDING interlude (ASYNC flag): keep the command waiting —
@@ -1310,6 +1329,10 @@ async function negotiate(s) {
    same transport, a fresh NTProofStr (fresh client challenge), and a
    fresh signing key. */
 async function sessionAuthRound(s) {
+  /* F14: the NTLM type-1/type-2/type-3 exchange is unsigned on both sides —
+     suspend the signed-session reply requirement until the type-3 reply has
+     been accepted below. */
+  s.signingActive = false;
   const res1 = await sendRequest(s, SMB2_COM.SESSION_SETUP, buildSessionSetupRequest(buildNtlmType1()), { signed: false, context: 'session setup (type-1)' });
   if (res1.header.status !== STATUS_MORE_PROCESSING_REQUIRED) {
     if (res1.header.status !== 0) throw smbErrorFrom(res1.header.status, 'session setup (type-1)');
@@ -1378,6 +1401,9 @@ async function sessionAuthRound(s) {
   if (s.guestSession && s.sessionAuth?.emptyPasswordBaseKey) {
     s.signingKey = s.sessionAuth.emptyPasswordBaseKey;
   }
+  /* F14: signing is in force from TREE_CONNECT on — every subsequent non-guest
+     reply must carry SMB2_HDR_FLAGS_SIGNED and verify under the session key. */
+  s.signingActive = true;
 }
 
 async function treeConnect(s) {

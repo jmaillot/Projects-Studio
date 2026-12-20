@@ -1861,6 +1861,8 @@
   "err.noWorkspaceReady": "Aucun espace de travail disponible",
   "err.bodyTooLarge": "Corps de la requête trop volumineux",
   "err.uploadTooLarge": "Fichier trop volumineux",
+  "err.uploadQuotaExceeded": "Quota de téléversement dépassé",
+  "err.uploadQuotaUnavailable": "Quota de téléversement indisponible",
   "err.fileNotFound": "Fichier introuvable",
   "err.fileNotOwned": "Ce fichier appartient à un autre espace de travail",
   "err.invalidLogo": "Chargez une image png, jpg ou svg",

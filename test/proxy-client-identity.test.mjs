@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ADMIN, signup, startServer } from './helpers/server.mjs';
+import { ADMIN, signup, startServer, withDb } from './helpers/server.mjs';
 import { totpAt } from '../totp.js';
 
 /* One direct child per invalid token (verbatim from test/creation-gate.test.mjs):
@@ -383,18 +383,157 @@ test('NV5: server source pins the 2FA account companion keys and the login succe
      cannot satisfy the pin and a dead/comment-only key cannot keep it green. */
   const source = rawSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  /* Both enable routes share the per-account companion budget. */
-  const enableKeyCount = source.split('2fa-verify-acct|${user.id}').length - 1;
-  assert.ok(enableKeyCount >= 2, `both enable routes carry 2fa-verify-acct|user.id (found ${enableKeyCount})`);
+  /* Both enable routes share the per-account companion budget and both clear
+     it on a successful enable (WR-03, 192 review). */
+  const acctChecks = source.match(/tooMany\(`2fa-verify-acct\|\$\{user\.id\}`, 5, 15 \* 60 \* 1000\)/g) || [];
+  assert.equal(acctChecks.length, 2, `both enable routes check 2fa-verify-acct|user.id (found ${acctChecks.length})`);
+  const acctClears = source.match(/attempts\.delete\(`2fa-verify-acct\|\$\{user\.id\}`\)/g) || [];
+  assert.equal(acctClears.length, 2, `both enable routes clear 2fa-verify-acct|user.id on success (found ${acctClears.length})`);
   assert.match(source, /tooMany\(`2fa-login-acct\|\$\{challenge\.user_id\}`, 5, 15 \* 60 \* 1000\)/, 'the login route checks the 2fa-login-acct budget');
   assert.ok(source.includes('`2fa-login-acct|${outcome.user.id}`'), 'the success-clear array deletes 2fa-login-acct|outcome.user.id');
 
-  /* The legacy enable route never clears any budget key: the slice between its
-     route start and the next route block contains no attempts.delete call. */
-  const routeStart = source.indexOf("pathname === '/api/auth/tfa/enable'");
-  assert.ok(routeStart !== -1, 'the tfa/enable route exists');
-  const nextRoute = source.indexOf('if (pathname ===', routeStart + 1);
-  assert.ok(nextRoute !== -1, 'a later route block exists');
-  const enableSlice = source.slice(routeStart, nextRoute);
-  assert.ok(!enableSlice.includes('attempts.delete'), 'the enable route never clears any throttle budget');
+  /* WR-03 ordering: in both enable routes the budgets are charged only after
+     the payload/pending validation (the shape gate precedes the 2fa-verify
+     check and the pending refusal). */
+  for (const marker of ["pathname === '/api/auth/tfa/enable'", "pathname === '/api/auth/tfa/factors/enable'"]) {
+    const routeStart = source.indexOf(marker);
+    assert.ok(routeStart !== -1, `route ${marker} exists`);
+    const slice = source.slice(routeStart, source.indexOf('if (pathname ===', routeStart + 1));
+    const shape = slice.indexOf('/^\\d{6}$/');
+    const verify = slice.indexOf('tooMany(`2fa-verify|');
+    const acct = slice.indexOf('tooMany(`2fa-verify-acct|');
+    assert.ok(shape !== -1 && verify !== -1 && acct !== -1, `${marker}: shape gate and both budget checks present`);
+    assert.ok(shape < verify && shape < acct, `${marker}: shape validation precedes both budgets`);
+  }
+  /* WR-02 ordering: the login route rejects empty/expired before both budgets. */
+  const loginStart = source.indexOf("pathname === '/api/auth/tfa/login'");
+  const loginSlice = source.slice(loginStart, source.indexOf('if (pathname ===', loginStart + 1));
+  const emptyGuard = loginSlice.indexOf('if (!code.trim())');
+  const expiryGuard = loginSlice.indexOf('if (challenge.expires_at <= now())');
+  const loginBudget = loginSlice.indexOf('tooMany(`2fa-login|');
+  assert.ok(emptyGuard !== -1 && expiryGuard !== -1 && loginBudget !== -1, 'login route shape/expiry guards and budget present');
+  assert.ok(emptyGuard < loginBudget && expiryGuard < loginBudget, 'empty-code and expiry guards precede the login budgets');
+});
+
+/* WR-02 (192 review): empty codes and expired challenges are rejected before
+   the budgets are charged — the shared 2fa-login-acct counter is untouched. */
+test('WR-02: empty code and expired challenge do not charge the 2FA login budgets', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true', MASTER_KEY: 'proxy-identity-suite-key' } });
+  try {
+    const EMAIL = 'wr02login@test.local';
+    const PASSWORD = 'correct-horse-9';
+    const s = await signup(server.base, { name: 'wr02login', email: EMAIL, password: PASSWORD });
+    assert.equal(s.status, 201, 'signup succeeded');
+    const cookie = s.client.cookie();
+    const enroll = await post(server.base, '/api/auth/tfa/enroll', { currentPassword: PASSWORD }, { cookie });
+    assert.equal(enroll.status, 200, 'enroll returned a pending secret');
+    const enabled = await post(server.base, '/api/auth/tfa/enable', { code: totpAt(enroll.data.secret, Date.now() / 1000) }, { cookie });
+    assert.equal(enabled.status, 200, '2FA enabled');
+
+    const login1 = await post(server.base, '/api/auth/login', { email: EMAIL, password: PASSWORD }, { xff: '10.12.0.1' });
+    const challenge1 = challengeCookieOf(login1.cookies);
+    assert.ok(challenge1, 'challenge 1 cookie captured');
+    for (let i = 0; i < 5; i++) {
+      const empty = await post(server.base, '/api/auth/tfa/login', { code: '   ' }, { cookie: challenge1, xff: `10.12.1.${i}` });
+      assert.equal(empty.status, 400, `empty submission ${i + 1} is rejected`);
+      assert.equal(empty.data.code, 'invalidTfaCode');
+    }
+    // Five empty submissions must not have burned the 2fa-login-acct budget:
+    // a real wrong-code submission is only the first charge.
+    const wrong = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge1, xff: '10.12.2.1' });
+    assert.equal(wrong.status, 400, 'the first real attempt is not throttled after five empty codes');
+    assert.equal(wrong.data.code, 'invalidTfaCode');
+
+    // Expired challenge: still-present row whose expires_at is in the past.
+    const login2 = await post(server.base, '/api/auth/login', { email: EMAIL, password: PASSWORD }, { xff: '10.12.0.2' });
+    const challenge2 = challengeCookieOf(login2.cookies);
+    assert.ok(challenge2, 'challenge 2 cookie captured');
+    withDb(server.dbPath, db => db.prepare('update login_challenges set expires_at = ?').run(Date.now() - 60_000));
+    const expired = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge2, xff: '10.12.2.2' });
+    assert.equal(expired.status, 401, 'the expired challenge is refused');
+    assert.equal(expired.data.code, 'challengeExpired');
+
+    // Prove the expired submission did not charge the account budget: the
+    // shared counter is at exactly 5 after one wrong submission + three wrong
+    // on a fresh challenge + the kill attempt (charge #5). Had the expired
+    // submission charged, the kill attempt would already have been 429.
+    const login3 = await post(server.base, '/api/auth/login', { email: EMAIL, password: PASSWORD }, { xff: '10.12.0.3' });
+    const challenge3 = challengeCookieOf(login3.cookies);
+    assert.ok(challenge3, 'challenge 3 cookie captured');
+    for (let i = 0; i < 3; i++) {
+      const r = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge3, xff: `10.12.3.${i}` });
+      assert.equal(r.status, 400, `wrong attempt ${i + 2} is still a code rejection`);
+      assert.equal(r.data.code, 'invalidTfaCode');
+    }
+    const kill = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge3, xff: '10.12.3.9' });
+    assert.equal(kill.status, 401, 'the 5th charge (4th wrong code) still runs and kills challenge 3 — expired did not charge');
+    const login4 = await post(server.base, '/api/auth/login', { email: EMAIL, password: PASSWORD }, { xff: '10.12.0.4' });
+    const challenge4 = challengeCookieOf(login4.cookies);
+    assert.ok(challenge4, 'challenge 4 cookie captured');
+    const sixth = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge4, xff: '10.12.4.1' });
+    assert.equal(sixth.status, 429, 'the 6th charge trips the shared account budget');
+    assert.equal(sixth.data.code, 'tooManyAttempts');
+  } finally {
+    await server.stop();
+  }
+});
+
+/* WR-03 (192 review): malformed/stale enable submissions do not charge the
+   shared account budget, and a successful enable clears it. */
+test('WR-03: malformed enable does not burn the account budget and success clears it', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true', MASTER_KEY: 'proxy-identity-suite-key' } });
+  try {
+    const EMAIL = 'wr03enable@test.local';
+    const PASSWORD = 'correct-horse-9';
+    const s = await signup(server.base, { name: 'wr03enable', email: EMAIL, password: PASSWORD });
+    assert.equal(s.status, 201, 'signup succeeded');
+    const cookie = s.client.cookie();
+
+    // No pending enrollment yet: five stale requestions must not charge the budget.
+    for (let i = 0; i < 5; i++) {
+      const stale = await post(server.base, '/api/auth/tfa/enable', { code: '000000' }, { cookie, xff: `10.13.0.${i}` });
+      assert.equal(stale.status, 409, 'no pending enrollment is refused');
+      assert.equal(stale.data.code, 'noPendingEnrollment');
+    }
+    const enroll = await post(server.base, '/api/auth/tfa/enroll', { currentPassword: PASSWORD }, { cookie });
+    assert.equal(enroll.status, 200, 'enroll returned a pending secret');
+    const secret = enroll.data.secret;
+    // Five malformed (non 6-digit) codes must not charge the budget either.
+    for (let i = 0; i < 5; i++) {
+      const malformed = await post(server.base, '/api/auth/tfa/enable', { code: 'abc' }, { cookie, xff: `10.13.1.${i}` });
+      assert.equal(malformed.status, 400, 'malformed code is rejected');
+      assert.equal(malformed.data.code, 'codeRejected');
+    }
+    // Four wrong 6-digit codes and a successful enable: the 5th budget charge
+    // is admitted, then success clears the shared account counter.
+    for (let i = 0; i < 4; i++) {
+      const wrong = await post(server.base, '/api/auth/tfa/enable', { code: '000000' }, { cookie, xff: `10.13.2.${i}` });
+      assert.equal(wrong.status, 400, `wrong code ${i + 1} is a code rejection`);
+      assert.equal(wrong.data.code, 'codeRejected');
+    }
+    const enabled = await post(server.base, '/api/auth/tfa/enable', { code: totpAt(secret, Date.now() / 1000) }, { cookie, xff: '10.13.3.1' });
+    assert.equal(enabled.status, 200, `successful enable: ${JSON.stringify(enabled.data)}`);
+
+    // Stage an additional factor (zero the replay baseline so the step-up code
+    // is deterministic), then a wrong code on factors/enable must be the
+    // first charge — not the 6th (the success above cleared the shared counter).
+    withDb(server.dbPath, db => db.prepare('update totp_factors set last_step = 0 where user_id = (select id from users where email = ?)').run(EMAIL));
+    const addEnroll = await post(
+      server.base,
+      '/api/auth/tfa/factors/enroll',
+      { currentPassword: PASSWORD, code: totpAt(secret, Date.now() / 1000 + 30), label: 'Tablet' },
+      { cookie, xff: '10.13.3.2' },
+    );
+    assert.equal(addEnroll.status, 200, `add-factor enroll: ${JSON.stringify(addEnroll.data)}`);
+    const wrongAfter = await post(
+      server.base,
+      '/api/auth/tfa/factors/enable',
+      { stagedId: addEnroll.data.stagedId, code: '000000' },
+      { cookie, xff: '10.13.3.3' },
+    );
+    assert.equal(wrongAfter.status, 400, 'the first factors/enable attempt after success is not throttled');
+    assert.equal(wrongAfter.data.code, 'codeRejected');
+  } finally {
+    await server.stop();
+  }
 });

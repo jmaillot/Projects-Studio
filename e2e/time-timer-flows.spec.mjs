@@ -87,6 +87,22 @@ test.use({ extraHTTPHeaders: { 'x-forwarded-for': MEMBER.ip } });
 test.beforeAll(async () => {
   const client = apiClient(BASE_URL, { name: 'tt-owner', ip: clientIp(run, 'tt-owner') });
   must('owner login', await client.post('/api/auth/login', { email: OWNER.email, password: OWNER.password }), [200]);
+  /* T-176-07: a real membership — timers attribute entries to a real
+     member_id, so the browser session must be a real acme member
+     (through the repo's real signup + invite-accept path; no
+     synthetic or super-access identity; SUPER_ACCESS=false). Invite
+     first so the fixture project's access list can include the
+     accepted member id. */
+  await acceptInvite(BASE_URL, {
+    email: MEMBER.email,
+    role: 'member',
+    inviterIp: clientIp(run, 'tt-inviter'),
+    joinerIp: MEMBER.ip,
+    name: MEMBER.name,
+  });
+  const roster = must('acme members', await client.get('/api/workspaces/acme/members'), [200]);
+  const memberMid = roster.members.find(m => m.email === MEMBER.email)?.memberId;
+  if (!memberMid) throw new Error('time-timer fixture: accepted member missing from the acme roster');
   await withAcmeDoc(client, 'tt flows fixture', doc => {
     const project = (id, key, name) => ({
       id,
@@ -100,7 +116,10 @@ test.beforeAll(async () => {
       due: null,
       start: null,
       fav: false,
-      members: [doc.memberId],
+      /* Phase 189 LOW-09: starting a timer is a project write. Project A
+         grants the plain member the edit access the gate requires —
+         public visibility alone is 'Can view'. */
+      members: id === PROJ_A_ID ? [doc.memberId, memberMid] : [doc.memberId],
       desc: '',
       milestones: [],
       last: 0,
@@ -143,17 +162,6 @@ test.beforeAll(async () => {
         creator: doc.memberId,
       },
     ];
-  });
-  /* T-176-07: a real membership — timers attribute entries to a real
-     member_id, so the browser session must be a real acme member
-     (through the repo's real signup + invite-accept path; no
-     synthetic or super-access identity; SUPER_ACCESS=false). */
-  await acceptInvite(BASE_URL, {
-    email: MEMBER.email,
-    role: 'member',
-    inviterIp: clientIp(run, 'tt-inviter'),
-    joinerIp: MEMBER.ip,
-    name: MEMBER.name,
   });
 });
 

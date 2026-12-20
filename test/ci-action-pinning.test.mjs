@@ -24,11 +24,13 @@
       not cross-checked against the pinned SHA (195-REVIEW IN-02) — a
       cross-major SHA swap within one action's EXPECTED_SHAS set would pass
       the comment check; that limitation is documented, not enforced
-    - the scanner recognizes BLOCK-STYLE `uses:` mappings only — including
-      the WR-04 whitespace-before-colon (`uses : ...`) and quoted-key
-      (`"uses": ...`) spellings; FLOW-STYLE `{ uses: actions/... }` mappings
-      are NOT scanned (kept out of scope, documented not enforced, per
-      196-REVIEW WR-04)
+    - the scanner recognizes BOTH block-style and single-line flow-style
+      `uses` mappings — including the WR-04 whitespace-before-colon
+      (`uses : ...`) and quoted-key (`"uses": ...`) spellings in block style,
+      and `{ uses: actions/... }` flow mappings (with optional quoted or
+      spaced keys and multiple flow entries). Multi-line YAML flow mappings
+      remain a documented not-enforced limitation (the scanner is line-based;
+      a flow mapping split across lines is not parsed).
    ===================================================================== */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -60,16 +62,177 @@ const EXPECTED_SHAS = new Map([
    key preceded by whitespace fails to match `  - "run": |` (the boundary
    sits before `"` but the key itself never starts the match), while the
    `(?:^|\s)` form covers bare, spaced and quoted headers alike. Flow-style
-   `{ uses: ... }` mappings are NOT scanned — a documented not-enforced
-   limitation (see the suite header). */
+   `{ uses: ... }` mappings on a single line are scanned by scanFlowUses;
+   multi-line flow mappings remain a documented not-enforced limitation (see
+   the suite header). */
 const USES_LINE = /^\s*(?:-\s+)?(?:"uses"|'uses'|uses)\s*:\s*(.+?)\s*$/;
 const USES_SPLIT = /^\s*(?:-\s+)?(?:"uses"|'uses'|uses)\s*:\s*$/;
 const BLOCK_HEADER = /(?:^|\s)(?:"run"|'run'|run|"script"|'script'|script)\s*:\s*[|>](?:[1-9][-+]?|[-+][1-9]?)?\s*(?:#.*)?$/;
 
+/* Flow-style `uses` extraction (196 WR-04 follow-up, closed in the v3.31
+   debt pass): walk a line outside quotes, tracking flow-mapping `{ ... }`
+   contexts and sequence/comment boundaries, and return the raw value of
+   every `uses` key inside a flow mapping. Handles bare/quoted/spaced keys,
+   multiple flow entries (`{ name: x, uses: ... }`), nested flow mappings,
+   quoted values, and ignores braces inside quoted scalars or trailing
+   comments. Single-line only (line-based scanner); block scalars/comments
+   are filtered by scanUsesLines before this is called. */
+function scanFlowUses(line) {
+  const hits = [];
+  const n = line.length;
+  const stack = []; // one entry per open flow `{`, with expectKey state
+  let bracketDepth = 0;
+  let quote = null;
+  const skipSpaces = j => {
+    while (j < n && /\s/.test(line[j])) j++;
+    return j;
+  };
+  let i = 0;
+  while (i < n) {
+    const ch = line[i];
+    if (quote) {
+      if (quote === "'" && ch === "'" && line[i + 1] === "'") {
+        i += 2;
+        continue;
+      }
+      if (quote === '"' && ch === '\\' && i + 1 < n) {
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i++;
+      continue;
+    }
+    const expectFlowKey = stack.length > 0 && stack[stack.length - 1].expectKey && bracketDepth === 0;
+    if ((ch === "'" || ch === '"') && !expectFlowKey) {
+      quote = ch;
+      i++;
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) break; // comment to end of line
+    if (ch === '{') {
+      const before = line.slice(0, i).trimEnd();
+      const prev = before[before.length - 1];
+      const flowStart = before === '' || prev === '-' || prev === ':' || prev === '[' || prev === '{' || prev === ',';
+      if (flowStart) stack.push({ expectKey: true });
+      i++;
+      continue;
+    }
+    if (ch === '}') {
+      if (stack.length > 0) stack.pop();
+      i++;
+      continue;
+    }
+    if (ch === '[') {
+      bracketDepth++;
+      i++;
+      continue;
+    }
+    if (ch === ']') {
+      if (bracketDepth > 0) bracketDepth--;
+      i++;
+      continue;
+    }
+    if (ch === ',' && stack.length > 0 && bracketDepth === 0) {
+      stack[stack.length - 1].expectKey = true;
+      i++;
+      continue;
+    }
+    if (stack.length > 0 && stack[stack.length - 1].expectKey) {
+      if (/\s/.test(ch)) {
+        i++;
+        continue;
+      }
+      let key = '';
+      const keyStart = i;
+      if (ch === "'" || ch === '"') {
+        const q = ch;
+        i++;
+        while (i < n) {
+          if (q === "'" && line[i] === "'" && line[i + 1] === "'") {
+            key += "'";
+            i += 2;
+            continue;
+          }
+          if (q === '"' && line[i] === '\\' && i + 1 < n) {
+            key += line[i + 1];
+            i += 2;
+            continue;
+          }
+          if (line[i] === q) {
+            i++;
+            break;
+          }
+          key += line[i++];
+        }
+      } else {
+        while (i < n && !/[\s:,{}\[\]]/.test(line[i])) key += line[i++];
+      }
+      const afterKey = skipSpaces(i);
+      if (line[afterKey] === ':') {
+        if (key === 'uses') {
+          i = skipSpaces(afterKey + 1);
+          let raw = '';
+          let vq = null;
+          let depthBrace = 0;
+          let depthBracket = 0;
+          while (i < n) {
+            const c = line[i];
+            if (vq) {
+              raw += c;
+              if (vq === "'" && c === "'" && line[i + 1] === "'") {
+                raw += line[i + 1];
+                i += 2;
+                continue;
+              }
+              if (vq === '"' && c === '\\' && i + 1 < n) {
+                raw += line[i + 1];
+                i += 2;
+                continue;
+              }
+              if (c === vq) vq = null;
+              i++;
+              continue;
+            }
+            if (c === "'" || c === '"') {
+              vq = c;
+              raw += c;
+              i++;
+              continue;
+            }
+            if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) break;
+            if (c === '{') depthBrace++;
+            if (c === '}') {
+              if (depthBrace === 0) break;
+              depthBrace--;
+            }
+            if (c === '[') depthBracket++;
+            if (c === ']' && depthBracket > 0) depthBracket--;
+            if (c === ',' && depthBrace === 0 && depthBracket === 0) break;
+            raw += c;
+            i++;
+          }
+          hits.push(raw.trim());
+          stack[stack.length - 1].expectKey = false;
+          continue;
+        }
+        stack[stack.length - 1].expectKey = false;
+        i = afterKey + 1;
+        continue;
+      }
+      if (i === keyStart) i++;
+      continue;
+    }
+    i++;
+  }
+  return hits;
+}
+
 /* Pure scanner: collect `{ file, lineNo, raw }` for every `uses:` mapping
-   line. Tracks YAML block-scalar indentation for `run: |` / `run: >`
-   headers (state is local per call); skips full-line comments and lines
-   inside a block scalar — shell text cannot smuggle a pin past the guard. */
+   line (block-style and single-line flow-style). Tracks YAML block-scalar
+   indentation for `run: |` / `run: >` headers (state is local per call);
+   skips full-line comments and lines inside a block scalar — shell text
+   cannot smuggle a pin past the guard. */
 function scanUsesLines(text, file = '<fixture>') {
   const hits = [];
   let blockIndent = -1; // indentation of a `run: |` / `run: >` header, if inside one
@@ -108,6 +271,9 @@ function scanUsesLines(text, file = '<fixture>') {
     if (USES_SPLIT.test(line)) {
       hits.push({ file, lineNo, raw: '' });
       return;
+    }
+    if (line.includes('{')) {
+      for (const raw of scanFlowUses(line)) hits.push({ file, lineNo, raw });
     }
   });
   return hits;
@@ -381,6 +547,31 @@ test('CI-02 red-first: the pin guard rejects mutable, short, and uncommented ref
   const quotedHeader = `steps:\n  - "run": |\n      uses: actions/checkout@v7`;
   assert.deepEqual(pinViolations(quotedHeader, '<fixture>'), [], '196 WR-04: a quoted run: | header is recognized as a block scalar');
   assert.equal(scanUsesLines(quotedHeader, '<fixture>').length, 0, '196 WR-04: shell text inside a quoted-header block scalar is not reported');
+
+  // 196 WR-04 follow-up (closed in the v3.31 debt pass): single-line
+  // flow-style `{ uses: ... }` mappings are scanned too — mutable refs are
+  // flagged, pinned refs with a version comment are accepted, and braces in
+  // block scalars/comments/quoted scalars are not mistaken for mappings.
+  const flowMutable = `steps:\n  - { uses: actions/checkout@v7 }`;
+  assert.equal(scanUsesLines(flowMutable, '<fixture>').length, 1, 'flow mapping: a uses key is reported');
+  assert.match(pinViolations(flowMutable, '<fixture>').join(' '), /must use a 40-hex commit SHA/, 'flow mapping: a mutable ref is flagged');
+  const flowPinned = `steps:\n  - { name: checkout, uses: 'actions/checkout@${sha} # v7.0.1' }`;
+  assert.deepEqual(pinViolations(flowPinned, '<fixture>'), [], 'flow mapping: a pinned quoted ref with version comment is accepted');
+  assert.equal(scanUsesLines(flowPinned, '<fixture>').length, 1, 'flow mapping: multiple flow entries report only the uses key');
+  const flowQuotedKey = `steps:\n  - { "uses" : actions/checkout@v7 }`;
+  assert.match(pinViolations(flowQuotedKey, '<fixture>').join(' '), /must use a 40-hex commit SHA/, 'flow mapping: a quoted/spaced uses key is reported');
+  const flowNested = `steps:\n  - { config: { uses: actions/checkout@v7 }, name: x }`;
+  assert.match(
+    pinViolations(flowNested, '<fixture>').join(' '),
+    /must use a 40-hex commit SHA/,
+    'flow mapping: a uses key inside a nested flow mapping is reported',
+  );
+  const flowInBlock = `steps:\n  - run: |\n      echo '{ uses: actions/checkout@v7 }'`;
+  assert.equal(scanUsesLines(flowInBlock, '<fixture>').length, 0, 'flow mapping text inside a block scalar is not reported');
+  const flowInComment = `steps:\n  # { uses: actions/checkout@v7 }\n  - run: echo ok # { uses: actions/checkout@v7 }`;
+  assert.equal(scanUsesLines(flowInComment, '<fixture>').length, 0, 'flow mapping text in full-line or trailing comments is not reported');
+  const flowInQuotedScalar = `steps:\n  - run: "echo { uses: actions/checkout@v7 }"`;
+  assert.equal(scanUsesLines(flowInQuotedScalar, '<fixture>').length, 0, 'flow mapping text inside a quoted scalar is not reported');
 
   // IN-02: the comment regex is three-part — a bare `# vN` comment is rejected.
   assert.match(

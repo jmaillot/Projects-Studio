@@ -102,7 +102,11 @@ export function hl(text, q) {
 }
 export function fmtComment(txt) {
   let h = esc(txt);
-  D().members.forEach(m => {
+  /* NV3 (193 review WR-01): a served malformed roster (non-array or junk
+     entries) must not throw or emit "@undefined" mention rewrites. */
+  const members = D()?.members;
+  (Array.isArray(members) ? members : []).forEach(m => {
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.name !== 'string' || !m.name) return;
     h = h.split('@' + esc(m.name)).join(`<span class="mention">@${esc(m.name)}</span>`);
   });
   /* P4-c: team mentions highlight too (longest names first is irrelevant here —

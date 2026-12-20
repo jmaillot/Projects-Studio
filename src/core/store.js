@@ -492,13 +492,16 @@ export function clearLocalCache() {
 
 /* ---------- lookups ---------- */
 export const D = () => S.data;
-export const me = () => D().members.find(m => m.id === D().me);
 export const mem = id => {
   if (id === undefined || id === null) return undefined;
   const members = D()?.members;
   if (!Array.isArray(members)) return undefined;
   return members.find(m => m && typeof m === 'object' && !Array.isArray(m) && m.id === id);
 };
+/* NV3 (Phase 193 review WR-01): the read funnel serves a stored malformed
+   roster unchanged, so the self lookup goes through the guarded mem() —
+   non-array rosters and null/primitive/array entries return undefined. */
+export const me = () => mem(D()?.me);
 export const proj = id => D().projects.find(p => p.id === id);
 export const task = id => D().tasks.find(t => t.id === id);
 export const pColor = p => PCOLORS[p?.color] || PCOLORS.slate;
@@ -545,9 +548,12 @@ export function notifyMembers(ids, n) {
   const now = Date.now();
   let added = false;
   let changed = false;
+  const valid = Array.isArray(d.members) ? d.members : [];
   for (const to of new Set(ids)) {
     if (!to || to === n.by) continue;
-    if (!d.members.some(m => m.id === to)) continue;
+    /* NV3 (193 review WR-01): the read funnel may serve a malformed roster
+       (non-array or junk entries); never throw while resolving a recipient. */
+    if (!valid.some(m => m && typeof m === 'object' && !Array.isArray(m) && m.id === to)) continue;
     const existing = d.notifs.find(x => x.to === to && x.type === n.type && x.task === n.task && x.by === n.by && !x.read);
     if (existing) {
       /* [2026-11-14, owner ruling post-61 UAT] Refresh the unread row in place

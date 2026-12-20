@@ -50,8 +50,9 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListe
 globalThis.addEventListener = () => {};
 
 const store = await import('../src/core/store.js');
-const { av, avStack } = await import('../src/ui/helpers.js');
-const { mem } = store;
+const { av, avStack, fmtComment } = await import('../src/ui/helpers.js');
+const { pageMembers } = await import('../src/pages/members.js');
+const { mem, me, notifyMembers } = store;
 
 /* The malicious payload: attribute breakout + an injected <img> handler. */
 const PAYLOAD = 'red"><img src=x onerror=window.__xss=1>';
@@ -370,6 +371,61 @@ test('NV3 malformed client av(): non-array members, null/primitive entries and n
   }
 });
 
+test('NV3 malformed client surfaces (WR-01): me(), notifyMembers(), fmtComment() and pageMembers() tolerate malformed rosters', () => {
+  const previous = store.S.data;
+  try {
+    /* me() delegates to the guarded mem() — no throw, no bogus match. */
+    store.S.data = { me: 'm_x', members: 'not-an-array' };
+    assert.equal(me(), undefined, 'me() returns undefined for a non-array roster');
+    store.S.data = { me: 'm_x', members: [null, 'x', 7, ['m_x'], { name: 'No Id' }] };
+    assert.equal(me(), undefined, 'me() ignores junk/array/id-less entries');
+    store.S.data = { me: 'm_x', members: [null, { id: 'm_x', name: 'Real', c: '#ABCDEF' }] };
+    assert.equal(me()?.name, 'Real', 'me() still finds the real object entry past junk');
+
+    /* notifyMembers(): a non-array roster or junk entries never throw and
+       never yield a notification for a non-member. */
+    store.S.data = { members: 'not-an-array', notifs: [] };
+    assert.doesNotThrow(() => notifyMembers(['m_a'], { type: 'mention', task: 't1', by: 'm_b' }));
+    assert.equal(store.S.data.notifs.length, 0, 'non-array roster emits nothing');
+    store.S.data = { members: [null, 'x', 7, ['m_a'], { name: 'No Id' }, { id: 'm_a', name: 'Ada' }], notifs: [] };
+    assert.equal(notifyMembers(['m_a'], { type: 'mention', task: 't1', by: 'm_b' }), true, 'a real member still receives the row');
+    assert.equal(store.S.data.notifs.length, 1);
+    assert.equal(store.S.data.notifs[0].to, 'm_a');
+    assert.doesNotThrow(() => notifyMembers(['m_missing'], { type: 'mention', task: 't2', by: 'm_b' }));
+    assert.equal(store.S.data.notifs.length, 1, 'a malformed-roster lookup does not add a row');
+
+    /* fmtComment(): non-array roster and junk entries neither throw nor
+       rewrite "@undefined"; real members still highlight. */
+    store.S.data = { members: 'not-an-array', teams: [] };
+    assert.equal(fmtComment('hello @Ada'), 'hello @Ada', 'non-array roster returns escaped text unchanged');
+    store.S.data = { members: [null, 'x', 7, ['a'], { id: 'no-name' }, { id: 'm1', name: 'Ada' }], teams: [] };
+    assert.equal(fmtComment('hi @Ada'), 'hi <span class="mention">@Ada</span>', 'real member mention still highlights');
+    assert.equal(fmtComment('@undefined'), '@undefined', 'no bogus "@undefined" rewrite from a nameless entry');
+
+    /* pageMembers(): a malformed roster renders the empty state without
+       throwing, and a junk-padded roster renders only the object entries. */
+    store.S.data = { members: 'not-an-array', ws: { name: 'Test WS' }, me: 'm_x', projects: [], projOrder: [], tasks: [], teams: [], notifs: [] };
+    assert.doesNotThrow(() => pageMembers(), 'pageMembers() survives a non-array roster');
+    store.S.data = {
+      members: [null, 'x', 7, ['a'], { id: 'm_ok', name: 'Okay Oka', email: 'okay@test.local', role: 'Member' }],
+      ws: { name: 'Test WS' },
+      me: 'm_x',
+      projects: [],
+      projOrder: [],
+      tasks: [],
+      teams: [],
+      notifs: [],
+    };
+    let html;
+    assert.doesNotThrow(() => {
+      html = pageMembers();
+    }, 'pageMembers() survives junk roster entries');
+    assert.ok(html.includes('Okay Oka'), 'the object entry is rendered past junk');
+  } finally {
+    store.S.data = previous;
+  }
+});
+
 test('NV3 malformed write: stored null/primitive roster tolerates the next admin PUT and persists only object entries', async () => {
   const server = await startServer({});
   try {
@@ -403,14 +459,15 @@ test('NV3 malformed write: stored null/primitive roster tolerates the next admin
     const fresh = await s.client.get('/api/workspaces/acme');
     assert.equal(fresh.status, 200);
     const doc2 = JSON.parse(JSON.stringify(fresh.data.doc));
-    doc2.data.members = [null, 'x', 7];
+    /* IN-01 (193 review): an array entry is Object-shaped but not a member. */
+    doc2.data.members = [null, 'x', 7, [1, 2]];
     const put2 = await s.client.put('/api/workspaces/acme', { revision: fresh.data.revision, doc: doc2 });
     assert.equal(put2.status, 200, 'a junk-member PUT completes');
     stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(fresh.data.id)).doc);
     assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array after the junk PUT');
     assert.ok(
-      stored.data.members.every(m => m && typeof m === 'object'),
-      `junk PUT persists no null/string/number entry (got ${JSON.stringify(stored.data.members)})`,
+      stored.data.members.every(m => m && typeof m === 'object' && !Array.isArray(m)),
+      `junk PUT persists no null/string/number/array entry (got ${JSON.stringify(stored.data.members)})`,
     );
     /* A directly stored non-array roster must not 500 the next admin PUT:
        mergeClientDoc runs before docFromClient's guard. */
@@ -537,7 +594,19 @@ test('NV3 source pin: both funnels normalise only present invalid c and add no e
   assert.ok(bodyOf(helpersSrc, 'av').includes("typeof m?.name === 'string'"), 'av() coerces a missing/non-string name');
   const docBody = bodyOf(serverSrc, 'docFromClient');
   assert.ok(docBody.includes('Array.isArray(stored?.data?.members)'), 'docFromClient guards a non-array stored roster');
-  assert.ok(docBody.includes(".filter(m => m && typeof m === 'object')"), 'docFromClient drops non-object roster entries');
+  assert.ok(docBody.includes(".filter(m => m && typeof m === 'object' && !Array.isArray(m))"), 'docFromClient drops non-object and array roster entries');
+  /* WR-01 / IN-01 pins: me() goes through mem(), and the client surfaces guard
+     the malformed rosters the read funnel serves unchanged. */
+  assert.ok(storeSrc.includes('export const me = () => mem(D()?.me)'), 'me() reuses the guarded mem()');
+  assert.ok(storeSrc.includes('const valid = Array.isArray(d.members) ? d.members : []'), 'notifyMembers guards a non-array roster');
+  assert.ok(storeSrc.includes("!valid.some(m => m && typeof m === 'object' && !Array.isArray(m) && m.id === to)"), 'notifyMembers matches only object entries');
+  assert.ok(helpersSrc.includes('(Array.isArray(members) ? members : []).forEach(m =>'), 'fmtComment guards a non-array roster');
+  assert.ok(helpersSrc.includes("typeof m.name !== 'string'"), 'fmtComment skips nameless junk entries');
+  const membersPageSrc = fs.readFileSync(path.join(ROOT, 'src', 'pages', 'members.js'), 'utf8');
+  assert.ok(
+    membersPageSrc.includes("Array.isArray(members) ? members.filter(m => m && typeof m === 'object' && !Array.isArray(m)) : []"),
+    'members page roster helper guards malformed rosters',
+  );
   const normBody = bodyOf(serverSrc, 'normalizeMemberColors');
   assert.ok(normBody.includes('!Array.isArray(members)'), 'the read normaliser still no-ops a non-array');
   assert.ok(normBody.includes("m && typeof m === 'object'"), 'the read normaliser still guards non-object entries');

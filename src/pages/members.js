@@ -31,6 +31,12 @@ import { page404 } from './errors.js';
    members transparency expander and Settings › My access). The KNOWN list is
    the wire vocabulary; an unknown machine reason renders verbatim. */
 export const VIS_REASON_KNOWN = ['everyone', 'lead', 'member', 'team'];
+/* NV3 (193 review WR-01): the read funnel serves a stored malformed roster
+   unchanged, so every member list surface filters to object entries first. */
+const roster = () => {
+  const members = D()?.members;
+  return Array.isArray(members) ? members.filter(m => m && typeof m === 'object' && !Array.isArray(m)) : [];
+};
 export function visReasonLabel(p) {
   return VIS_REASON_KNOWN.includes(p.reason)
     ? p.reason === 'team' && p.teamName
@@ -43,17 +49,18 @@ export function pageMembers() {
   const u = S.ui;
   const q = foldForSearch(u.memQ || '').text;
   const role = u.memRole || 'all';
-  const ms = D().members.filter(
+  const members = roster();
+  const ms = members.filter(
     m => (role === 'all' || m.role === role) && (!q || foldForSearch(m.name).text.includes(q) || foldForSearch(m.email).text.includes(q)),
   );
   const isAdmin = isMemberAdmin();
   const isOwner = me()?.role === 'Owner';
   const canManage = m => isAdmin && m.id !== D().me && (isOwner || (m.role !== 'Owner' && m.role !== 'Admin'));
   const pending = api.enabled ? u.pendingInvites || [] : [];
-  const pendingCount = api.enabled ? pending.length : D().members.filter(m => m.status === 'invited').length;
+  const pendingCount = api.enabled ? pending.length : members.filter(m => m.status === 'invited').length;
   const tab = u.membersTab;
   return `<div class="page wide" style="max-width:1200px">
-    <div class="ph"><div><h1>${t('nav.route.members')}</h1><p>${t('page.members.subtitle', { n: D().members.length, ws: esc(D().ws.name), pending: pendingCount })}</p></div><div class="acts">${isAdmin ? `<button class="btn btn-primary" data-a="invite">${ic('user-plus', 14)}${t('palette.inviteMember')}</button>` : ''}</div></div>
+    <div class="ph"><div><h1>${t('nav.route.members')}</h1><p>${t('page.members.subtitle', { n: members.length, ws: esc(D().ws.name), pending: pendingCount })}</p></div><div class="acts">${isAdmin ? `<button class="btn btn-primary" data-a="invite">${ic('user-plus', 14)}${t('palette.inviteMember')}</button>` : ''}</div></div>
     <div class="tabs" style="margin-bottom:14px">${[
       ['members', t('nav.route.members')],
       ['teams', t('page.teams.title')],
@@ -162,7 +169,7 @@ export function permsTable() {
 export function teamsGrid() {
   return `<div class="pgrid">${teamsList()
     .map(tm => {
-      const ms = D().members.filter(m => memberTeams(m).includes(tm.id));
+      const ms = roster().filter(m => memberTeams(m).includes(tm.id));
       const ps = visibleProjects().filter(p => projInTeam(p, tm.id));
       return `<div class="pcard" data-a="go" data-r="team" data-id="${tm.id}" role="link" tabindex="0"><div class="row"><span class="picon" style="--c:${tm.c}">${ic(tm.icon, 15)}</span><b style="font-weight:600;font-size:14px">${tm.name}</b></div><div class="desc">${tm.desc}</div><div class="foot"><span class="row" style="gap:4px">${ic('users', 12)}${t('page.teams.nMembers', { n: ms.length })}</span><span class="row" style="gap:4px">${ic('folder', 12)}${t('page.teams.nProjects', { n: ps.length })}</span><span class="sp"></span>${avStack(
         ms.map(m => m.id),
@@ -177,7 +184,7 @@ export function pageTeams() {
 export function pageTeam() {
   const tm = team(S.ui.params.id);
   if (!tm) return page404();
-  const ms = D().members.filter(m => memberTeams(m).includes(tm.id));
+  const ms = roster().filter(m => memberTeams(m).includes(tm.id));
   const ps = visibleProjects().filter(p => projInTeam(p, tm.id));
   const ts = allTasks().filter(x => ms.some(m => x.assignees?.includes(m.id)) && x.status !== 'done');
   return `<div class="page">

@@ -6092,7 +6092,7 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
      500 the next admin PUT — non-array is treated as [] and null/primitive
      stored entries are dropped here so `official`, the `kept` loop and the
      non-admin replacement never dereference them. */
-  const storedMembers = Array.isArray(stored?.data?.members) ? stored.data.members.filter(m => m && typeof m === 'object') : [];
+  const storedMembers = Array.isArray(stored?.data?.members) ? stored.data.members.filter(m => m && typeof m === 'object' && !Array.isArray(m)) : [];
   /* D-09/D-10 (Phase 44): a member may write exactly one field — their OWN tz.
      Capture it from the incoming snapshot before the role gates below; both
      the non-admin replacement and the admin pinning then let the carve-out
@@ -6108,8 +6108,8 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
     const incomingMembers = Array.isArray(next.data.members) ? next.data.members : storedMembers;
     next.data.members = incomingMembers
       /* NV3 (WR-02): non-object roster entries are dropped on write —
-         the persisted roster never carries null/primitive entries. */
-      .filter(m => m && typeof m === 'object')
+         the persisted roster never carries null/primitive/array entries. */
+      .filter(m => m && typeof m === 'object' && !Array.isArray(m))
       .map(m => {
         if (!m?.userId) {
           /* D-10 (G-44-3, WR-01): doc-only members pass through unpinned, but

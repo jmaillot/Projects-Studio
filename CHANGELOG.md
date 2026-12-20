@@ -5,6 +5,14 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.4] — 2026-12-20 — CI heal: time-timer e2e fixture grants the member edit access required by the phase-189 timer write gate
+
+- `e2e/time-timer-flows.spec.mjs` now invites the throwaway member before building the fixture document and adds the accepted member id to project A's `members` list, so the phase-189 LOW-09 `timerProjectWritable` gate (`Can edit`) admits the member's timer start; public visibility alone is `Can view`. Test-only change, no product bytes.
+- CI context — four `time-timer-flows` tests failed `403 projectPermDenied` on `v3.31.3` (and pre-existing `v3.31.2`/`main` runs); targeted Playwright run after the fix: 4 passed (9.6s).
+- Release — version 3.31.4 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; v3.31.0–v3.31.3 tags remain immutable.
+
+Full detail: [time-timer e2e spec](e2e/time-timer-flows.spec.mjs).
+
 ## [3.31.3] — 2026-12-20 — v3.31 residual debt pass + milestone archive + 2026-12-20 one-shot audit triage
 
 - Residual debt pass — all 11 actionable v3.31 audit items fixed red-first (2FA budget charging/account-budget cleanup, malformed roster guards, MCP/REST cross-writer revision predicate + widened pg epoch columns, qualify lane-runner/gate identity guards, pin-guard flow-mapping keys); residual disposition record closed at 0 open, 1 deferred item acknowledged.

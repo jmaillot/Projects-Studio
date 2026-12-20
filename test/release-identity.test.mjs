@@ -99,10 +99,13 @@ test('REL-01: the manifest assertion message derives from the version under test
    enforced); the v3.31.0 and v3.31.1 tags are immutable; v3.31.3 ships
    the v3.31 residual debt pass + milestone archive + 2026-12-20 one-shot
    knip/semgrep audit triage (0 new findings); the v3.31.0–v3.31.2 tags
-   remain immutable.
+   remain immutable; v3.31.4 is a CI heal in the time-timer e2e fixture
+   (grant the member edit access required by the phase-189 timer write
+   gate; test-only, zero product bytes); the v3.31.0–v3.31.3 tags remain
+   immutable.
    --------------------------------------------------------------------- */
 
-const EXPECTED_VERSION = '3.31.3';
+const EXPECTED_VERSION = '3.31.4';
 
 function rel01Message(expected) {
   return `package.json version must be ${expected} (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session`;

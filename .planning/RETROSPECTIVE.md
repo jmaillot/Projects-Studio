@@ -1058,6 +1058,56 @@
 - Sessions: 2026-12-15 → 2026-12-17 (~3 days across execution, two review rounds, release waves, and milestone close).
 - Notable: 34 plans + 3 releases + 2 review rounds; final gate at v3.30.2 candidate 6e8b208c = 3840 tests / 3806 pass / 0 fail / 34 skipped, exit 0; lint/format/build exit 0.
 
+## Milestone: v3.31 — Needs-Validation Verdicts
+
+**Shipped:** 2026-12-19 (releases v3.31.0, v3.31.1, v3.31.2; archived 2026-12-20)
+**Phases:** 6 (191–196) | **Plans:** 26 | **Tasks:** 35
+
+### What Was Built
+
+- Gave all 8 needs-validation leads NV1–NV8 a terminal `fixed` verdict with named red-first regression tests: NV1/NV6 PostgreSQL transaction semantics (ambient `AsyncLocalStorage` tx client + conditional revision guard, validated against a disposable `postgres:17-alpine` container with a reusable `test/helpers/pg-live.mjs` harness and 14/14 live cells); NV2/NV5 compose `TRUST_PROXY` opt-in default + hop-aware `clientIp` + per-account 2FA companion budgets; NV3/NV8 member-color normalisation/escaping + malformed-roster guards + OIDC boot refusal without `APP_URL`; NV4/NV7 qualification-gate sealed-candidate tree binding + webhook delivery serialization.
+- Phase 195 pinned all 26 GitHub Actions `uses:` references in `.github/workflows/{ci,d89-proof,pages}.yml` to 10 verified 40-hex commit SHAs with a red-first zero-dependency guard suite, and closed the 26 archived semgrep accepted-risk rows in an additive record.
+- Phase 196 closed the 8-row verdict ledger (`ledger_rows: 8`, all fixed, none needs-validation), fixed all 195/196 review findings red-first to 0 open (including the YAML `uses`-key scanner spellings), and shipped three explicit-SHA annotated releases — v3.31.0 (`07c4569c`), v3.31.1 (`c2f78eeb`, review gap closure) and v3.31.2 (`62378ea6`, WR-04 gap closure) — with `docker-publish` confirmed success on each.
+- Post-audit residual debt pass (2026-12-20): owner chose A + B (everything) after the audit verdict `tech_debt`; all 11 actionable residual debt items fixed red-first in commits `8553b16c`, `2d0ef347`, `9635ab32`, `60a91491`, `25e5dcb9`, `872f210c`, `6b58a9bc` (192 2FA throttle ordering/budgets/eviction, 193 malformed-roster guards, 191 five live-PG backstop cells + cross-writer revision predicate, 194 archive-guard scope/index-flag policy + sibling asserted-string sites, 196 flow-mapping scanner) and explicit owner dispositions recorded for 73 plan prohibitions, 5 phase-191 backstop edges (resolved by live-PG cells) and 3 CLOSE-01 assumptions — `milestones/v3.31-RESIDUAL-DISPOSITIONS.md` 0 open.
+- Archived record: `.planning/milestones/v3.31-MILESTONE-AUDIT.md` (8 rows preserved byte-identical), `v3.31-RESIDUAL-DISPOSITIONS.md`, `v3.31-REQUIREMENTS.md`, `v3.31-ROADMAP.md` and `v3.31-phases/`; closeout `override_closeout` (all 6 phases stale at close after the debt pass, owner proceed-anyway; 1 newly acknowledged / 51 carried forward).
+
+### What Worked
+
+- Red-first regression cells for every lead and every review finding kept fixes falsifiable and made the 8-row verdict ledger and disposition records auditable cell-by-cell.
+- The live disposable Postgres harness (`PG_LIVE=1`, default suite keeps zero live-PG dependency) turned the deployment-sensitive pg transaction leads into repeatable local proof, including five previously manual backstop edges.
+- Explicit-SHA annotated tagging plus one integrated gate per release candidate preserved an honest release history across three releases (v3.31.0/.1/.2), never moving an existing tag.
+- The audit-first debt pass with owner A + B disposition closed every flagged prohibition/edge/assumption explicitly instead of leaving debt accepted; one deferral (pre-existing CHANGELOG link failure) was acknowledged with evidence and healed at close.
+- Additive archived evidence (v3.30 triage byte-identical, `ledger_rows: 8` NV rows preserved) held the no-rewrite discipline across archive operations.
+
+### What Was Inefficient
+
+- Three release cuts for one milestone again (v3.31.0/.1/.2): post-ship 196-VERIFICATION found gaps and two review rounds followed; running verification + code review before the first release cut would have saved two release cycles.
+- The milestone audit surfaced 73 plan-level prohibitions plus 5 backstop edges and 3 assumptions requiring a full owner disposition pass and an 11-item debt pass after the milestone was declared closed — budget for a post-audit debt round when plans are prohibition-heavy.
+- The 196 pin-guard scanner needed two follow-up rounds (block-scalar/comment/split-uses forms, then whitespace/quoted/flow-mapping forms) — YAML spelling edge cases could have been enumerated in the original guard test.
+- Full `npm test` runs take ~11 minutes each; multiple gate/targeted reruns dominated wall time.
+
+### Patterns Established
+
+- Verdict ledger with real RED/fix commit SHAs + named passing test cells as the milestone close contract; red-first evidence gaps are closed by re-observation against the pre-fix commit recorded verbatim, never by claiming a non-existent RED commit.
+- Live-PG opt-in harness pattern (`test/helpers/pg-live.mjs`): disposable `postgres:17-alpine` container on loopback or `POSTGRES_TEST_URL`, default suite stays environment-independent.
+- Explicit owner disposition record (`*-RESIDUAL-DISPOSITIONS.md`) with disposition vocabulary (resolved / owner-accepted / owner-overridden), count checks and archive-time obligations.
+- Release sequence: release-identity red-first commit → one integrated gate at candidate → push main → explicit-SHA annotated tag → `docker-publish` confirmation; patch releases for post-ship review fixes, never retagging.
+- Archive close: `milestone.complete --confirm`, archival of the disposition record alongside audit/requirements/roadmap/phases, CHANGELOG archive-link repointing (enforced by `test/release-identity.test.mjs`), ROADMAP collapse, PROJECT/RETROSPECTIVE/STATE evolution.
+
+### Key Lessons
+
+- Verify and review BEFORE cutting the release tag: post-ship verification + review rounds forced two patch releases (v3.31.1, v3.31.2) after v3.31.0.
+- A milestone audit verdict of `tech_debt` is actionable: an owner-disposition record plus a small red-first debt pass can close every flagged prohibition/backstop edge to 0 open rather than carrying accepted debt.
+- Plan-level prohibitions and backstop edges accumulate silently when verification judges run non-authoritatively — budget a post-audit disposition record or reduce prohibition count in plans.
+- Archive time is the right moment to repoint CHANGELOG links and delete the root REQUIREMENTS.md; do both in the same close so `release-identity.test.mjs` stays green.
+- With shared `server.js`/`db-adapter.mjs`, post-close debt fixes stale all phase digests — re-verify on the settled tree and record `override_closeout` honestly.
+
+### Cost Observations
+
+- Model mix: planner/reviewer on deepseek (combo/deepseek-v4-1), executor waves on infer glm (inferhub/combo/glm-5-3-flash) per hybrid GSD × T3 mapping; waves executed sequentially on `main` (no worktrees).
+- Sessions: 2026-12-17 → 2026-12-20 (~4 days across execution, review rounds, three release waves, audit debt pass and archive close).
+- Notable: 26 plans + 3 releases + 2 review rounds + 11-item residual debt pass; release gate at v3.31.2 candidate `62378ea6` = 3922 tests / 3881 pass / 0 fail / 41 skipped, exit 0; settled tree after debt fixes = 3936 tests / 3888 pass / 0 fail / 48 skipped, exit 0; lint/format/build exit 0.
+
 ## Cross-Milestone Trends
 
 
@@ -1065,6 +1115,7 @@
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v3.31 Needs-Validation Verdicts | ~4 days | 6 | override_closeout (all 6 phases stale at close after the post-audit debt pass; owner proceed-anyway after settled-tree re-verification; 1 newly acknowledged, 51 carried forward). All 8 NV leads terminal fixed with red-first tests (live-PG NV1/NV6), 26 CI actions pinned to SHAs, 3 gap-closure releases v3.31.0/.1/.2; audit verdict tech_debt closed by owner A+B: 11 residual debt items fixed red-first + 73 prohibitions/5 backstop edges/3 assumptions dispositioned (0 open). Release gate 3922/3881/0/41 at 62378ea6; settled tree 3936/3888/0/48. |
 | v3.30 SEC-06+ Medium/Low Campaign | ~3 days | 6 | override_closeout (185–189 digests stale at close; 190 verified 15/15 at v3.30.2, owner proceed-anyway; 0 newly acknowledged, 51 carried forward). Closed 20/20 audit ledger findings + 15/15 review dispositions across v3.30.0/.1/.2 (three release cycles prompted by post-ship verification + 2 review rounds). Final gate 3840/3806/0/34 at 6e8b208c. |
 | v3.27 Everything Carried | ~3 days | 5 | Audit-first closeout (tech_debt verdict, 0 blockers) + retroactive Nyquist 4/5 compliant with byte-freeze honored. Seal-economics ladder kept the milestone to one gate re-freeze (one D-14 halt + fix batch). Gate green at predicted==observed 3648/3614/0/34. All debt rows acknowledged at close — nothing open after the seal. |
 | v3.26 Fix the Candidates | 1 day | 3 | Verified closeout with audit-first path (5/5 seams, 4/4 reqs); post-release patch (v3.26.1) staled 2 digests → re-verified honestly at close; two verifier digest-computation failures caught by the `verification.fingerprint` verb (third consecutive milestone). Gate re-frozen at observed==predicted 3576/3542/0/34. |
@@ -1087,6 +1138,7 @@
 
 | Milestone | Tests | Coverage | Zero-Dep Additions |
 |-----------|-------|----------|-------------------|
+| v3.31 Needs-Validation Verdicts | 3936 node:test after debt fixes (was 3840; release gate v3.31.2 3922/3881/0/41) | live-PG NV1/NV6 suite (14 cells incl. 5 backstop + cross-writer), hop-aware clientIp + 2FA companion budgets, NV3 malformed-roster/colour guards, NV4 gate tree binding + index-flag drift, NV7 webhook serialization, 26-action SHA pin guard, 196 review/flow-mapping cells, residual debt regressions (2FA throttle ordering/eviction, archive guard, flow-mapping scanner), archived audit ledger_rows: 8 | 0 |
 | v3.30 SEC-06+ Medium/Low Campaign | 3840 node:test (was 3721) | 20-finding disposition ledger + F15/F17 race/visibility pins, MCP residual gates, doc-PUT/merge integrity, two-stage login throttle, push/email hygiene, upload retention + timer gate, review round-1/2 regression cells (15 findings), semgrep triage evidence | 0 |
 | v3.27 Everything Carried | 3648 node:test (was 3576) | server-authoritative timer suite (guarded start/stop/switch, abandoned retirement, admission-policy tri-state read), per-route token-gate pins (19 source + 7 live, falsifying fixture + prettier reflow witness), FLK-03 13-cell fresh evidence ledger, byte-identity seals (1,273 files) | 0 |
 | v3.13 Sweep Fix & Picker Design | 2829 node:test | sweep throw path (UPDATE-then-INSERT both windows, guarded record + guarded notify), D-06 overlap ×20 isolated, picker aria/keyboard contract, `.pk` cascade guards in both themes, three-tab column parity | 0 |

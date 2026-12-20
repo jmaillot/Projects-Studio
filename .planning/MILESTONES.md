@@ -1,21 +1,31 @@
 # Milestones
 
-## v3.31 Needs-Validation Verdicts (Shipped: 2026-12-19)
+## v3.31 Needs-Validation Verdicts (Shipped: 2026-12-19; archived 2026-12-20; releases v3.31.0 2026-12-19 + patches v3.31.1/v3.31.2)
 **Release:** v3.31.0 (2026-12-19) — annotated tag at candidate `07c4569c`, `docker-publish` confirmed success (run `50509049721`) + patch **v3.31.1** (2026-12-19) — annotated tag at candidate `c2f78eeb`, `docker-publish` confirmed success (run `50536312944`) + patch **v3.31.2** (2026-12-19) — annotated tag at candidate `62378ea6`, `docker-publish` confirmed success (run `50546483169`)
-**Phases completed:** 6 phases (191–196), 26 plans (196-01..196-10)
+**Phases completed:** 6 phases (191–196), 26 plans (196-01..196-10), 35 tasks
+
+**Closeout:** override_closeout — `init.manager` reported all 6 phases (191–196) verification digests `stale` at close after the post-audit debt pass moved shared covered files; owner chose proceed-anyway after the full suite, `lint`, `format:check` and `build` were re-verified green on the settled tree: `npm test` 3936 tests / 3888 pass / 0 fail / 48 skipped, exit 0 (release gate at v3.31.2 candidate `62378ea6`: 3922 tests / 3881 pass / 0 fail / 41 skipped).
+
+**Known verification overrides:** 1 newly acknowledged, 51 carried forward from a prior close (see STATE.md Deferred Items).
+
+**Residual dispositions (2026-12-20):** owner selected A + B after the milestone audit verdict `tech_debt` — all 11 actionable residual debt items fixed red-first (192 WR-02/WR-03/IN-03, 193 IN-01, 191 five live-PG backstop cells + cross-writer revision predicate, 194 CR-03/info + sibling asserted-string sites + sparse-checkout policy, 196 flow-mapping scanner) and explicit owner dispositions recorded for 73 plan prohibitions, 5 phase-191 `human_verification` backstop edges (resolved by live-PG cells from `60a91491`), and 3 CLOSE-01 assumptions. Record: [milestones/v3.31-RESIDUAL-DISPOSITIONS.md](milestones/v3.31-RESIDUAL-DISPOSITIONS.md) — 0 open items.
+
 **Gap closure (v3.31.1, 2026-12-19):** 196-VERIFICATION refresh (`gaps_found` 28/29) + 196-REVIEW opened 5 findings; plan 196-05 fixed all five red-first (WR-01..WR-03, IN-01, IN-02 — disposition 0 open / 5 fixed), plan 196-06 synced release identity to 3.31.1 red-first and ran the integrated gate green at candidate `c2f78eebb11e575fceea274e814614f39656b541`, plan 196-07 pushed `main`, created and pushed the annotated tag `v3.31.1` by explicit candidate SHA (object `7af86b38`) and observed run `50536312944` with `docker-publish` = `success` (image `ghcr.io/jmaillot/projects-studio:3.31.1`).
+
 **Gap closure (v3.31.2, 2026-12-19):** the incremental 196-REVIEW round opened WR-04; plan 196-08 fixed it red-first (`9aa3d2ed` — pin-guard scanner recognizes whitespace-before-colon and quoted `uses`/`run`/`script` keys; YAML flow-mapping limitation documented not-enforced; disposition 0 open / 6 fixed), plan 196-09 synced release identity to 3.31.2 red-first and ran the integrated gate green at candidate `62378ea664ce3f610258ab11857826cabf0abbd4`, plan 196-10 pushed `main`, created and pushed the annotated tag `v3.31.2` by explicit candidate SHA (object `f0805252`) and observed run `50546483169` with `docker-publish` = `success` (image `ghcr.io/jmaillot/projects-studio:3.31.2`).
 
 **Key accomplishments:**
-- **191 — PostgreSQL transaction semantics (NV1, NV6):** reusable live-PG harness; NV1 `db.tx` facade atomicity; NV6 doc-PUT revision guard — validated against a local Postgres container.
-- **192 — Proxy & client identity (NV2, NV5):** compose TRUST_PROXY default + docs; X-Forwarded-For throttle evasion under TRUST_PROXY.
-- **193 — Client & OIDC surfaces (NV3, NV8):** member-color avatar style injection; OIDC redirect_uri derivation when APP_URL unset.
-- **194 — Delivery & tooling integrity (NV4, NV7):** qualification gate sealed-candidate tree binding; webhook delivery claim-overlap double-send fix.
+- **191 — PostgreSQL transaction semantics (NV1, NV6):** reusable live-PG harness (`test/helpers/pg-live.mjs`); NV1 `db.tx` facade atomicity via ambient `AsyncLocalStorage` client; NV6 doc-PUT conditional `where revision = ?` guard with `workspaceChanged` conflicts — validated against a local Postgres container (`PG_LIVE=1` 14/14 live cells).
+- **192 — Proxy & client identity (NV2, NV5):** compose `TRUST_PROXY` default false + docs; hop-aware `clientIp` with `TRUST_PROXY_HOPS`; per-account 2FA companion throttle budgets close XFF-rotation evasion.
+- **193 — Client & OIDC surfaces (NV3, NV8):** member-color avatar style injection normalised + client validation/escaping; malformed-roster guards; OIDC boot refusal when `APP_URL` unset.
+- **194 — Delivery & tooling integrity (NV4, NV7):** qualification gate sealed-candidate tree binding (fail-closed seals, index-flag drift guards, archive write guard widened); webhook delivery serialization across passes and the test-send route.
 - **195 — CI supply-chain pinning (CI-01, CI-02):** 26 GitHub Actions `uses:` references pinned to 40-hex SHAs with a red-first guard test; 26 semgrep accepted-risk rows closed.
-- **196 — Campaign close (CLOSE-01):** 8-row verdict ledger NV1–NV8 all terminal `fixed` (none needs-validation), 195 review findings fixed red-first to 0 open, release identity 3.31.0 red-first, integrated gate exit 0 at candidate `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611`, annotated tag `v3.31.0` pushed by explicit SHA, `docker-publish` confirmed success (run 50509049721, overall `failure` via the unrelated e2e job).
-- **Full record:** [v3.31-MILESTONE-AUDIT.md](v3.31-MILESTONE-AUDIT.md).
+- **196 — Campaign close (CLOSE-01):** 8-row verdict ledger NV1–NV8 all terminal `fixed` (none needs-validation), 195/196 review findings fixed red-first to 0 open, release identity 3.31.0/.1/.2 red-first, integrated gate exit 0 at candidates `07c4569c` / `c2f78eeb` / `62378ea6`, annotated tags pushed by explicit SHA, `docker-publish` confirmed success on all three.
+- **Residual debt pass (2026-12-20):** 11 actionable audit-residual items fixed by atomic commits `8553b16c`, `2d0ef347`, `9635ab32`, `60a91491`, `25e5dcb9`, `872f210c`, `6b58a9bc`; full suite re-verified green (3936/3888/0/48) and dispositions recorded in `milestones/v3.31-RESIDUAL-DISPOSITIONS.md`.
+- **Full record:** [milestones/v3.31-MILESTONE-AUDIT.md](milestones/v3.31-MILESTONE-AUDIT.md) · [milestones/v3.31-ROADMAP.md](milestones/v3.31-ROADMAP.md) · [milestones/v3.31-REQUIREMENTS.md](milestones/v3.31-REQUIREMENTS.md)
 
 ## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-17; v3.30.0 2026-12-16, gap closure v3.30.1 + review round 2 v3.30.2 shipped 2026-12-17)
+
 **Phases completed:** 6 phases (185–190), 34 plans (24 at v3.30.0 + 6 gap-closure plans 190-09..190-14 + 4 post-v3.30.1 review plans 190-15..190-18), 52 tasks
 
 **Closeout:** override_closeout — init.manager reported phases 185–189 verification digests `stale` at close (covered source moved after their verifications through later phases and review rounds); phase 190 verified passed 15/15 at v3.30.2 and the whole shipped surface was re-verified at the final tree; owner chose proceed-anyway.

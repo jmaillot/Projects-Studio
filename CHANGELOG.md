@@ -11,7 +11,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Limitations & release: flow-style \`{ uses: ... }\` mappings remain out of scope and are documented as a not-enforced limitation in the suite header and milestone audit residual ledger; patch release 3.31.2 per AGENTS.md — the v3.31.0 and v3.31.1 tags remain immutable and untouched.
 - Release — version 3.31.2 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; integrated gate facts and publish record in the milestone audit.
 
-Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.31-REQUIREMENTS.md).
 
 ## [3.31.1] — 2026-12-19 — phase 196 gap closure (v3.31 close review follow-up): 196-REVIEW WR-01..03, IN-01, IN-02 fixed; v3.31.0 close surface re-released
 
@@ -19,16 +19,16 @@ Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.p
 - Corrections: 196-VERIFICATION (gaps_found 28/29) flagged the 196-REVIEW disposition clause; 196-05 closed all five findings red-first; patch release 3.31.1 per AGENTS.md — the v3.31.0 tag remains immutable and untouched.
 - Release — version 3.31.1 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; integrated gate facts and publish record in the milestone audit.
 
-Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.31-REQUIREMENTS.md).
 
 ## [3.31.0] — 2026-12-19 — v3.31 Needs-Validation Verdicts close (phases 191–196): NV1–NV8 all fixed, CI actions pinned, 195 review closed
 
-- NV1–NV8 — the 8-row verdict ledger (.planning/v3.31-MILESTONE-AUDIT.md) records every lead terminal `fixed` with named regression tests and red-first commit SHAs; NV2's red evidence was re-observed against the pre-fix tree (`e1931b75^`) with the current test file and recorded verbatim.
-- CI-01/CI-02 — 26 workflow `uses:` refs pinned to 40-hex SHAs over 8 actions (guard `test/ci-action-pinning.test.mjs`); the 26 semgrep accepted-risk rows recorded closed in `.planning/phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md`.
+- NV1–NV8 — the 8-row verdict ledger (.planning/milestones/v3.31-MILESTONE-AUDIT.md) records every lead terminal `fixed` with named regression tests and red-first commit SHAs; NV2's red evidence was re-observed against the pre-fix tree (`e1931b75^`) with the current test file and recorded verbatim.
+- CI-01/CI-02 — 26 workflow `uses:` refs pinned to 40-hex SHAs over 8 actions (guard `test/ci-action-pinning.test.mjs`); the 26 semgrep accepted-risk rows recorded closed in `.planning/milestones/v3.31-phases/195-ci-supply-chain-pinning/195-SEMGREP-CLOSURE.md`.
 - Review closure — 195 WR-01..WR-04 + IN-01/IN-02 fixed red-first (guard scanner hardened, `d89-proof.yml` PROOF_SLOT env indirection); 192/193/194 deferred rows recorded terminal in the v3.31 residual ledger; 3 broken v3.30 archive links healed.
 - Release — version 3.31.0 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; integrated gate green at the release-identity candidate (run details and publish record in the milestone audit).
 
-Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.31-REQUIREMENTS.md).
 
 ## [3.30.2] — 2026-12-17 — phase 190 review round 2 (v3.30 campaign close): 190-REVIEW findings CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06 fixed — re-release of the v3.30.1 close surface
 
@@ -40,7 +40,7 @@ Full detail: [Milestone audit](.planning/v3.31-MILESTONE-AUDIT.md), [ROADMAP](.p
 - IN-06 (plan 190-18): the stale team_members removal, livePair upsert and operator-promotion SSO group-sync db.tx bodies thread the tx scope into scope.run so paired writes and audit rows commit or roll back atomically.
 - Corrections: 190-REVIEW round 2 opened 8 findings (CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06) against the v3.30.1 close; all eight are fixed by plans 190-15, 190-16, 190-18 (190-REVIEW-DISPOSITION.md, 0 open / 15 fixed).
 
-Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.30-REQUIREMENTS.md).
 
 ## [3.30.1] — 2026-12-17 — phase 190 gap closure (v3.30 campaign close): 190-REVIEW findings CR-01, CR-02, WR-01..03, IN-01, IN-02 fixed and 190-VERIFICATION gaps closed — re-release of the v3.30 close surface
 
@@ -50,7 +50,7 @@ Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [
 - WR-02 (plan 190-12): restore list, preview, download and stat enforce the shared fail-closed per-run visibility predicate with red-first regression cells.
 - Corrections: 190-VERIFICATION (gaps_found 33/36) and 190-REVIEW superseded the v3.30.0 close statement; the 20-row campaign ledger stays 20/20 fixed and the 7 phase-review findings are fixed (190-REVIEW-DISPOSITION.md).
 
-Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.30-REQUIREMENTS.md).
 
 ## [3.30.0] — 2026-12-16 — v3.30 SEC-06+ Medium/Low Campaign close (phases 185–190): 20/20 confirmed findings fixed, zero confirmed findings left open
 
@@ -61,7 +61,7 @@ Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [
 - Phase 189 — upload retention + timer gate (SEC-10): orphan-upload sweep with fixed 24h grace (MED-09), timer permission gate with keyed 403 (LOW-09).
 - Phase 190 — campaign close: one 20-row disposition ledger (10 audit-medium + 10 audit-low) with F15 `server.js:wsLeaveMatch.owner-count-toctou` fixed by an in-transaction last-owner guard and F17 `backup-runs-visible-predicate-omitted-on-non-list-readers` fixed by a shared per-run visibility predicate (`src/core/backup-visibility.js`) across REST + MCP readers; 188 WR-01/02/03 review warnings closed red-first and D-08 push UI pending state fixed; 185/186/187 VALIDATION flipped to validated; 185–189 disposition ledgers at zero open rows; semgrep `--config auto` re-sweep evidence + 91-result triage recorded (zero findings on touched surfaces, nothing escalated); integrated gate `npm test` / `lint` / `format:check` / `build` green at the measured candidate.
 
-Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.30-REQUIREMENTS.md).
 
 ## [3.29.15] — 2026-12-16 — phase 189 upload retention + timer gate (SEC-10): orphan-upload sweep and timer permission gate; backfill entry (phase 189 shipped untagged on 2026-12-16 — no separate tag was cut)
 
@@ -100,7 +100,7 @@ Full detail: [Milestone audit](.planning/milestones/v3.30-MILESTONE-AUDIT.md), [
 - Phase 183 — restore read-path containment (SEC-02 extension): import-as-new's blob plan and `repairFromSnapshot`'s joins validate through the same flat-shape contract (gate count pin 4); DEPLOY §9 refusal-channel attribution corrected (F4). All phase-180 audit residuals closed — nothing kept as backlog.
 - Release hygiene: audit one-shot fixes (`acorn` devDep, CI `D_SLOT` env indirection), restore-op e2e updated to the post-179 row visibility, prettier residue swept.
 
-Full detail: [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md) — phases 179–183 artifacts in `.planning/phases/`.
+Full detail: [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/milestones/v3.29-REQUIREMENTS.md) — phases 179–183 artifacts in `.planning/phases/`.
 
 ## [3.28.0] — 2026-12-13 — v3.28 Zero Open: v3.27 debt closure, evidence re-seal, integrated gate re-freeze (phases 176–178)
 

@@ -5,6 +5,15 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.31.6] — 2026-12-20 — run-2 closure: WR-14/WR-15 fixture coverage rebound, run-2 disposition ledger and post-fix one-shot audit triage
+
+- Test coverage — `test/qualify-gate-tools.test.mjs` WR-14/WR-15 now run against a committed fixture repo (PINNED_INPUTS seeded, matching `167-SEAL.json`, copied CLI runner for the boundary case) so they reach the consumed-slot refusal and the unexpected-throw boundary instead of stopping at the NV3 lane identity check; assertions name the refusal reason and prove no row or consumed-slot evidence is mutated.
+- Traceability — `.planning/milestones/v3.31-RUN2-AUDIT-CLOSURE.md` records 18/18 confirmed findings F1–F18 and 8/8 needs-validation leads NV1–NV8 terminal fixed (0 open) in `ea9041dd`, shipped as `v3.31.5` (`550b6a87`, tag run `50679676739` fully green including `docker-publish`); audit artifacts remain read-only at `~/security-audit-skill/Projects-Studio/run-2/`.
+- Post-fix one-shot audits — `semgrep --config auto` (local CLI 1.189.0, 552 files): 65 findings = 40 non-literal-regexp + 25 known test/fixture/Dockerfile/app false positives; zero on `server.js`, `mcp.js`, `export/restore.js`, `export/backup.js`, `oidc.js`, `totp.js`, `mailer.js`, `file-retention.mjs`; `knip` 6.57.0: 32 unused files / 87 unused exports / 2 duplicate exports, same triage as `907ad7fe`, 0 actionable fixes.
+- Release — version 3.31.6 synced across package.json, lockfile (root + packages[""]), the REL-01 pin and this heading; v3.31.0–v3.31.5 tags remain immutable.
+
+Full detail: [Run-2 audit closure](.planning/milestones/v3.31-RUN2-AUDIT-CLOSURE.md).
+
 ## [3.31.5] — 2026-12-20 — run-2 security audit closure: 18 confirmed findings + 8 needs-validation leads fixed
 
 - Confirmed findings (F1–F18) — hardened server.js and companions across auth/TFA/recovery, sessions/logout, upload quotas, notification fan-out deadlines, guest team scoping, OIDC/SMB/restore/MCP paths and CSV/task-list output escaping; all with red-first regression pins adjusted to the corrected contracts.

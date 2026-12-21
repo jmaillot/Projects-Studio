@@ -64,11 +64,12 @@ Last activity: 2026-12-20 — Milestone v3.31 completed and archived
 - Release: annotated tag `v3.31.0` by explicit candidate SHA (object `48a70f945a5b5218bc7986a7755af1a41e9088bf`, `^{commit}` = candidate, `ls-remote` matches) — run 50509049721, overall `failure` via the unrelated `e2e` job, **`docker-publish` = `success`** (image `ghcr.io/jmaillot/projects-studio:3.31.0`) — `.planning/milestones/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record
 - Ledger: 8/8 needs-validation leads NV1–NV8 terminal `fixed` with named red-first regression tests — `.planning/milestones/v3.31-MILESTONE-AUDIT.md`; 195 review disposition 0 open; 26 CI actions pinned to 40-hex SHAs
 
-## Run-2 security audit closure (v3.31.5 + v3.31.6)
+## Run-2 security audit closure (v3.31.5 + v3.31.6 + v3.31.7)
 
 - Audit `projects-studio-run-2` at source `c000d3bd` (`v3.31.4`): 18 confirmed findings F1–F18 + 8 needs-validation leads NV1–NV8, all 26 fixed in `ea9041dd` with regression pins; disposition record `.planning/milestones/v3.31-RUN2-AUDIT-CLOSURE.md` — 0 open.
 - `v3.31.5` (`550b6a87`): tag run `50679676739` fully green (`build`, `e2e`, `docker-build`, `wiki-fence`, `docker-publish` all `success`); full suite 3969 tests / 3921 pass / 0 fail / 48 skipped.
 - `v3.31.6`: WR-14/WR-15 fixture coverage rebound in `test/qualify-gate-tools.test.mjs` (both reach their own branches under a committed fixture repo) + post-fix one-shot semgrep (`--config auto`, 552 files, 65 results = 40 non-literal-regexp + 25 known false positives, zero on security surfaces) and knip 6.57.0 (32 unused files / 87 exports / 2 duplicate exports, 0 actionable); `npm test` 3969 tests / 3921 pass / 0 fail / 48 skipped, exit 0; lint / format:check / build exit 0.
+- `v3.31.7`: D89-01 flake fixed at its root — `collectInstanceFiles()` in `export/backup.js` excluded the live SQLite engine files (`projects.db`, `-wal`, `-shm`, `-journal`); regression + parallel repro harness verification recorded in [v3.31-RUN2-AUDIT-CLOSURE.md](v3.31-RUN2-AUDIT-CLOSURE.md) (section D).
 
 ## Gap closure (v3.30.1)
 

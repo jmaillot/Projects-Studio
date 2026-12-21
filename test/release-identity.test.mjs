@@ -105,11 +105,14 @@ test('REL-01: the manifest assertion message derives from the version under test
    immutable; v3.31.5 closes the run-2 security audit (18 confirmed
    findings + 8 needs-validation leads fixed with regression pins);
    v3.31.6 carries the WR-14/WR-15 fixture coverage rebound, the run-2
-   disposition ledger and the post-fix one-shot semgrep/knip triage; the
-   v3.31.0–v3.31.5 tags remain immutable.
+   disposition ledger and the post-fix one-shot semgrep/knip triage;
+   v3.31.7 fixes the D89-01 restore flake at its root (instance backups
+   no longer copy live SQLite engine files, so the server's POSIX locks
+   on projects.db/-wal/-shm are never dropped); the v3.31.0–v3.31.6 tags
+   remain immutable.
    --------------------------------------------------------------------- */
 
-const EXPECTED_VERSION = '3.31.6';
+const EXPECTED_VERSION = '3.31.7';
 
 function rel01Message(expected) {
   return `package.json version must be ${expected} (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session`;

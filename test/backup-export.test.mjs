@@ -324,6 +324,46 @@ test('instance scope walks DATA_DIR (files + logos)', () => {
   })();
 });
 
+test('instance scope excludes live SQLite engine files and keeps the WAL locks intact', () => {
+  /* Root cause of the D89-01 flake (restore-instance.test.mjs + parallel
+     repro): collectInstanceFiles() used to fs.copyFileSync() the live
+     projects.db / -wal / -shm from the server process. close(2) on ANY fd
+     for an inode drops every POSIX fcntl lock the process holds on that
+     inode, so the copy silently released SQLite's WAL locks (incl. the DMS
+     deadman-switch byte). A second process then read F_UNLCK on the -shm:
+     its first attach ftruncate()'d the shared memory to 3 bytes (SIGBUS in
+     the server's still-valid mapping) and its close unlinked WAL+SHM out
+     from under the live server connection. */
+  return (async () => {
+    const dbFiles = ['projects.db', 'projects.db-wal', 'projects.db-shm'];
+    for (const f of dbFiles) assert.ok(fs.existsSync(path.join(DATA_DIR, f)), `${f} exists before the export`);
+
+    const run = await backup.runExport({ kind: 'instance' });
+    assert.equal(run.ok, true, `runExport failed: ${run.error}`);
+    const tarPath = archivePath(run);
+    const entries = listArchive(tarPath);
+    for (const f of dbFiles) {
+      assert.ok(!entries.includes(f), `${f} must never be copied into an instance archive by the server process`);
+    }
+    const manifest = JSON.parse(execFileSync('tar', ['xOzf', tarPath, 'manifest.json'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
+    for (const f of dbFiles) {
+      assert.ok(!manifest.files.some(x => x.path === f), `${f} absent from manifest.files (no live engine file staged or hashed)`);
+    }
+
+    /* Behavioural proof: a second OS process opening, reading and closing
+       the database must see the server's DMS lock. With the lock-stealing
+       walk it saw F_UNLCK and removed projects.db-wal + projects.db-shm on
+       close (the child asserts their survival after b.close()). */
+    const childScript = `import fs from 'node:fs'; import { DatabaseSync } from 'node:sqlite'; const p = ${JSON.stringify(path.join(DATA_DIR, 'projects.db'))}; const b = new DatabaseSync(p); b.exec('pragma busy_timeout = 5000'); const n = b.prepare('select count(*) as n from workspaces').get().n; b.close(); if (!fs.existsSync(p + '-wal') || !fs.existsSync(p + '-shm')) { console.error('WAL/SHM removed by the closing reader (locks were lost)'); process.exit(3); } console.log('rows=' + n);`;
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', childScript], { encoding: 'utf8' });
+    assert.match(out, /rows=[1-9]/, `child connection read the instance data: ${out}`);
+    assert.ok(fs.existsSync(path.join(DATA_DIR, 'projects.db-wal')), 'projects.db-wal survives the external reader close');
+    assert.ok(fs.existsSync(path.join(DATA_DIR, 'projects.db-shm')), 'projects.db-shm survives the external reader close');
+    const row = await db.get('select count(*) as n from workspaces');
+    assert.ok(row.n >= 1, 'the in-process connection still reads after the external reader cycle');
+  })();
+});
+
 /* SEC-01 (Phase 179): the DR branch is pinned verbatim - a new named sibling,
    never merged into the case above. */
 test('SEC-01: an instance-scope archive still carries the full 22-table set (DR capability unchanged)', () => {

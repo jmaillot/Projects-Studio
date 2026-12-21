@@ -859,6 +859,10 @@ test('89-03 preview: a local archive streams the manifest — payload is manifes
   // plant one real blob so the manifest's files[] is non-empty
   fs.mkdirSync(path.join(dataDir, 'files'), { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'files', 'blob-0'), crypto.randomBytes(8 * 1024));
+  // plant a DATA_DIR-root entry outside every allow-listed family so the
+  // preview's skip-and-record parity is exercised on a non-engine file
+  // (live SQLite files are excluded from the instance walk since v3.31.7)
+  fs.writeFileSync(path.join(dataDir, 'instance-note.txt'), 'operator residue\n');
   const server = await startServer({ dataDir });
   try {
     const done = await makeBackupOpAndRun(server, 'bop-prev@test.local');
@@ -895,7 +899,7 @@ test('89-03 preview: a local archive streams the manifest — payload is manifes
       'clean blobs are unflagged',
     );
     assert.ok(
-      p.skippedEntries.some(s => s.name === 'projects.db'),
+      p.skippedEntries.some(s => s.name === 'instance-note.txt'),
       'instance archives skip-and-record DATA_DIR-relative entries (extraction parity)',
     );
   } finally {

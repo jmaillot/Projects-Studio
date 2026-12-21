@@ -109,6 +109,13 @@ the **only** one that supports the Postgres backend. See
 [Off-Site Backup Destinations](deploy-backup-destinations.md) for the archive placement,
 a separate volume, and the S3/FTP/FTPS/SMB destinations.
 
+Instance-scope archives carry the database as a consistent `snapshot.db` plus NDJSON table
+dumps, and never include the live SQLite engine files (`projects.db` and its
+`-wal`/`-shm`/`-journal` sidecars): copying live engine files from the server process
+would release its POSIX file locks, letting another process truncate the shared-memory
+index or unlink the WAL under the running server. Legacy archives that still contain those
+entries restore unchanged — the restore gate skips them.
+
 Beyond the instance DR path, the restore drawer in the backup UI also accepts workspace-
 and project-scope archives as **import-as-new**, and — since v3.4 — as an **overwrite of an
 existing project** in any workspace the operator targets. Permissions match import-as-new

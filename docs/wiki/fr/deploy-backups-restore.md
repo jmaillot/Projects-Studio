@@ -115,6 +115,14 @@ utilisateurs (l’opérateur déclencheur inclus) se reconnectent. Le moteur int
 [Destinations de sauvegarde distantes](deploy-backup-destinations.md) pour l’emplacement
 des archives, un volume séparé et les destinations S3/FTP/FTPS/SMB.
 
+Les archives de portée instance portent la base sous forme d’un `snapshot.db` cohérent plus
+des dumps NDJSON des tables, et n’incluent jamais les fichiers moteur SQLite vivants
+(`projects.db` et ses sidecars `-wal`/`-shm`/`-journal`) : copier des fichiers moteur
+vivants depuis le processus serveur libérerait ses verrous de fichiers POSIX, permettant à
+un autre processus de tronquer l’index en mémoire partagée ou de supprimer le WAL sous le
+serveur en cours d’exécution. Les archives plus anciennes qui contiennent encore ces
+entrées se restaurent inchangées — la porte de restauration les ignore.
+
 Au-delà du chemin DR d’instance, le tiroir de restauration de l’interface accepte aussi
 les archives de périmètre workspace et projet en **import-as-new**, et — depuis v3.4 — en
 **écrasement d’un projet existant** dans tout espace de travail que l’opérateur cible. Les

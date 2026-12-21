@@ -584,8 +584,33 @@ function collectLogo(logoFile, dirs, stagingDir, logosRootReal) {
    collected by its real path — copying would duplicate bytes). */
 const RESERVED_ROOT_ENTRIES = Object.freeze(new Set(['manifest.json', ...TABLES.map(t => `${t.name}.ndjson`)]));
 
+/* Live SQLite engine files of the server's own database (DB_PATH, default
+   DATA_DIR/projects.db) are machinery like tmp/ and backups/ — the instance
+   walk must never open them. POSIX fcntl locks are per-process and closing
+   ANY fd for an inode releases every lock this process holds on it, so even
+   a read-only fs.copyFileSync() of projects.db-shm drops SQLite's WAL locks
+   (the DMS deadman-switch byte included) behind the live connection:
+   another process then ftruncates the -shm to 3 bytes on first attach
+   (SIGBUS inside the server's still-valid mapping) or unlinks WAL/SHM out
+   from under it on close. Database content travels logically via
+   snapshot.db + the NDJSON table dumps; restore skips projects.db entries
+   as unexpectedEntry (legacy archives keep working unchanged). */
+function liveSqliteFiles(dataDir) {
+  const rootAbs = fs.realpathSync(dataDir);
+  let dbAbs = path.resolve(process.env.DB_PATH || path.join(dataDir, 'projects.db'));
+  try {
+    dbAbs = fs.realpathSync(dbAbs);
+  } catch {
+    /* database file not created yet: compare the resolved path */
+  }
+  const rel = path.relative(rootAbs, dbAbs);
+  if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return new Set();
+  return new Set([rel, `${rel}-wal`, `${rel}-shm`, `${rel}-journal`]);
+}
+
 function collectInstanceFiles(dirs, stagingDir, files) {
   const rootReal = fs.realpathSync(dirs.dataDir);
+  const liveDb = liveSqliteFiles(dirs.dataDir);
   /* tmp/, backups/ and the staging dir (.backup-staging, inside backups when
      BACKUPS_DIR is overridden) are machinery, never user data (D-01). */
   const skip = new Set(['tmp', 'backups', backupStagingSkipName]);
@@ -623,6 +648,7 @@ function collectInstanceFiles(dirs, stagingDir, files) {
       }
       if (!entry.isFile()) continue;
       const rel = path.relative(dirs.dataDir, real);
+      if (liveDb.has(rel)) continue; // live SQLite engine files: never opened (fcntl lock theft)
       if (RESERVED_ROOT_ENTRIES.has(rel)) {
         // CR-01: refuse the reserved tar namespace — record + skip, never emit a colliding entry
         record(rel, real, { nameReserved: true });
